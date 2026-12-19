@@ -72,7 +72,17 @@ jobs:
       - name: Create release zip
         run: ditto -c -k --keepParent out/Akaza.app Akaza.zip
 
-      - name: Upload to GitHub Release
+      # immutable releases 対応: tagpr は draft release を作る (.tagpr の release = draft)。
+      # アセットを draft に添付してから publish する。publish 後はアセットを変更できない。
+      - name: Upload to draft release and publish
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" Akaza.zip --clobber
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # tagpr は tag を push してから draft release を作るので、draft ができるまで待つ
+          for i in $(seq 1 30); do
+            if gh release view "$TAG" >/dev/null 2>&1; then break; fi
+            echo "waiting for release $TAG ($i)"; sleep 10
+          done
+          gh release upload "$TAG" Akaza.zip --clobber
+          gh release edit "$TAG" --draft=false
