@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2026.1219.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1218.0...v2026.1219.0) - 2026-12-19
+
+- CI のジョブ名を rust-build / swift-build に変更する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/125
+- CI の互換ジョブ build を削除する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/127
+- immutable releases 対応: tagpr の release を draft にしてアセット添付後に publish する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/128
+
 ## [v2026.1218.0](https://github.com/akaza-im/mac-akaza/compare/v2026.604.0...v2026.1218.0) - 2026-12-18
 
 - fix: ユーザー辞書ダイアログでコピー・ペーストが使えない問題を修正 by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/103
