@@ -13,8 +13,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
-
+  rust-build:
     runs-on: macos-latest
 
     steps:
@@ -27,3 +26,11 @@ jobs:
       run: cargo build --verbose
     - name: Run tests
       run: cargo test --verbose
+
+  # Temporary compatibility job for the existing required status check "build".
+  # Remove this job after the ruleset requires rust-build and swift-build (#124).
+  build:
+    needs: rust-build
+    runs-on: ubuntu-latest
+    steps:
+    - run: echo "rust-build succeeded"
