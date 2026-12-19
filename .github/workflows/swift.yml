@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  swift-build:
     runs-on: macos-latest
 
     steps:
