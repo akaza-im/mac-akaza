@@ -552,8 +552,8 @@ checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
 name = "libakaza"
-version = "2026.1222.0"
-source = "git+https://github.com/akaza-im/akaza.git?tag=v2026.1222.0#201f5c55a3ebb8213fbbb9021bd7f58c427f9f53"
+version = "2026.1223.0"
+source = "git+https://github.com/akaza-im/akaza.git?tag=v2026.1223.0#914e24ba1bff2ac81a298e7ad9f27af3c9aa1bc5"
 dependencies = [
  "aes",
  "anyhow",
