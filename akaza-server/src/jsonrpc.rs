@@ -21,21 +21,30 @@ pub struct ConvertParams {
     pub yomi: String,
     #[serde(default)]
     pub force_ranges: Option<Vec<Vec<usize>>>,
+    /// 直前に確定した語（古い順）。省略すると文頭から始まるものとして扱う
+    #[serde(default)]
+    pub context: Vec<WordParam>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct ConvertKBestParams {
     pub yomi: String,
     pub k: usize,
+    /// 直前に確定した語（古い順）。省略すると文頭から始まるものとして扱う
+    #[serde(default)]
+    pub context: Vec<WordParam>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct LearnParams {
-    pub candidates: Vec<LearnCandidate>,
+    pub candidates: Vec<WordParam>,
+    /// 直前に確定した語（古い順）。省略すると文頭から始まるものとして扱う
+    #[serde(default)]
+    pub context: Vec<WordParam>,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct LearnCandidate {
+pub struct WordParam {
     pub surface: String,
     pub yomi: String,
 }
@@ -130,5 +139,36 @@ impl Response {
             result: None,
             error: Some(RpcError { code, message }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_context_is_optional() {
+        let params: ConvertParams = serde_json::from_str(r#"{"yomi":"きる"}"#).unwrap();
+        assert!(params.context.is_empty());
+
+        let params: ConvertKBestParams = serde_json::from_str(r#"{"yomi":"きる","k":5}"#).unwrap();
+        assert!(params.context.is_empty());
+
+        let params: LearnParams = serde_json::from_str(r#"{"candidates":[]}"#).unwrap();
+        assert!(params.context.is_empty());
+    }
+
+    #[test]
+    fn test_context_words() {
+        let params: ConvertParams = serde_json::from_str(
+            r#"{"yomi":"きる","context":[{"surface":"服","yomi":"ふく"},{"surface":"を","yomi":"を"}]}"#,
+        )
+        .unwrap();
+        let words: Vec<_> = params
+            .context
+            .iter()
+            .map(|w| (w.surface.as_str(), w.yomi.as_str()))
+            .collect();
+        assert_eq!(words, [("服", "ふく"), ("を", "を")]);
     }
 }

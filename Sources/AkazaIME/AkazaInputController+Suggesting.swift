@@ -101,6 +101,7 @@ extension AkazaInputController {
         guard case .suggesting(let session) = inputState else { return }
         let text = session.originalHiragana
         diagInsertText(text, client: client, "commit-suggesting")
+        rememberCommitted(text)
         resetToComposing()
     }
 
@@ -158,7 +159,8 @@ extension AkazaInputController {
         latestSuggestYomi = yomi
         let requestID = akazaClient.convertKBestAsync(
             yomi: yomi,
-            maxPaths: Settings.shared.suggestMaxPaths
+            maxPaths: Settings.shared.suggestMaxPaths,
+            context: leftContext
         ) { [weak self] paths in
             guard let self = self else { return }
             guard case .composing = self.inputState else { return }
