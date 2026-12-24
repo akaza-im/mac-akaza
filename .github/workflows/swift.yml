@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# 同じ PR に続けて push したとき、古いほうの実行を止めて macOS のランナーを空ける。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   swift-build:
     # arm64 のランナーは順番待ちで打ち切られることがあるので、Intel を使う。
