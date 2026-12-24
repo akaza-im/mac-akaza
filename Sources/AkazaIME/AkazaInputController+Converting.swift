@@ -135,7 +135,7 @@ extension AkazaInputController {
         let focusedIndex = session.focusedClauseIndex
         let originalHiragana = session.originalHiragana
 
-        akazaClient.convertAsync(yomi: yomi, forceRanges: forceRanges) { [weak self] result in
+        akazaClient.convertAsync(yomi: yomi, forceRanges: forceRanges, context: leftContext) { [weak self] result in
             guard let self = self else { return }
             guard case .converting(let current) = self.inputState,
                   current.originalHiragana == originalHiragana else { return }
@@ -157,7 +157,7 @@ extension AkazaInputController {
         let focusedIndex = session.focusedClauseIndex
         let originalHiragana = session.originalHiragana
 
-        akazaClient.convertAsync(yomi: yomi, forceRanges: forceRanges) { [weak self] result in
+        akazaClient.convertAsync(yomi: yomi, forceRanges: forceRanges, context: leftContext) { [weak self] result in
             guard let self = self else { return }
             guard case .converting(let current) = self.inputState,
                   current.originalHiragana == originalHiragana else { return }

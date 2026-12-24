@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
 use libakaza::config::{DictConfig, DictEncoding, DictUsage, EngineConfig};
+use libakaza::dict::cache_process;
 use libakaza::engine::bigram_word_viterbi_engine::BigramWordViterbiEngineBuilder;
 use libakaza::graph::reranking::ReRankingWeights;
 use libakaza::lm::system_bigram::MarisaSystemBigramLM;
@@ -19,6 +20,9 @@ fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn"))
         .target(env_logger::Target::Stderr)
         .init();
+
+    // 辞書キャッシュを作る子プロセスとして起動されたときは、ここで処理して終了する
+    cache_process::init();
 
     let model_dir = match std::env::args().nth(1) {
         Some(path) => path,
@@ -88,7 +92,7 @@ fn main() -> Result<()> {
         dicts,
         dict_cache: true,
         reranking_weights: ReRankingWeights::default(),
-        convert_k: 10,
+        convert_k: handler::CONVERT_K,
     };
 
     let engine = BigramWordViterbiEngineBuilder::new(config)

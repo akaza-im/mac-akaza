@@ -55,6 +55,7 @@ extension AkazaInputController {
     func commitFunctionKeyState(client: any IMKTextInput) {
         guard let fkState = functionKeyState else { return }
         commitText(fkState.displayText, client: client)
+        rememberCommitted(fkState.displayText, yomi: fkState.originalHiragana)
         resetToComposing()
     }
 

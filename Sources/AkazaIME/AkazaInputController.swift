@@ -21,6 +21,7 @@ class AkazaInputController: IMKInputController {
     var inputHistory: [ComposingSnapshot] = []
     var functionKeyState: FunctionKeyState?
     var alternativeSelectionState: AlternativeSelectionState?
+    var leftContext = LeftContext()
 
     override init!(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
         super.init(server: server, delegate: delegate, client: inputClient)
@@ -74,6 +75,16 @@ class AkazaInputController: IMKInputController {
         guard let event = event, event.type == .keyDown else { return false }
         guard let client = sender as? (any IMKTextInput) else { return false }
 
+        let handled = handleKeyDown(event, client: client)
+        if !handled {
+            // 改行やカーソル移動、文字の削除など、アプリケーションが処理するキーのあとは、
+            // 直前に確定した語の続きとは限らない
+            leftContext.clear()
+        }
+        return handled
+    }
+
+    private func handleKeyDown(_ event: NSEvent, client: any IMKTextInput) -> Bool {
         let keyCode = event.keyCode
 
         if isJISKanaKey(keyCode) { return true }
@@ -131,6 +142,7 @@ class AkazaInputController: IMKInputController {
         // 直接入力モードではかな変換せずそのままコミット（例: "Java" → "Java"）
         if isDirectInputMode {
             commitText(text, client: client)
+            rememberCommitted(text)
             composedHiragana = ""
             isDirectInputMode = false
             clearInputHistory()
@@ -145,7 +157,7 @@ class AkazaInputController: IMKInputController {
         Self.candidateWindow.hide()
 
         cancelPendingSuggest()
-        akazaClient.convertAsync(yomi: text) { [weak self] result in
+        akazaClient.convertAsync(yomi: text, context: leftContext) { [weak self] result in
             guard let self = self else { return }
             // 変換待ち中に別のキーが押されて状態が変わった場合は無視
             guard case .composing = self.inputState else { return }
@@ -177,6 +189,7 @@ class AkazaInputController: IMKInputController {
         }
 
         commitText(text, client: client)
+        rememberCommitted(text)
         composedHiragana = ""
         isDirectInputMode = false
         rawRomajiInput = ""
@@ -346,6 +359,7 @@ extension AkazaInputController {
             return
         }
         commitText(text, client: client)
+        rememberCommitted(text)
         composedHiragana = ""
         isDirectInputMode = false
         rawRomajiInput = ""
@@ -356,8 +370,14 @@ extension AkazaInputController {
         guard case .converting(let session) = inputState else { return }
         let text = session.committedText
         commitText(text, client: client)
-        akazaClient.learnAsync(candidates: session.selectedCandidates)
+        akazaClient.learnAsync(candidates: session.selectedCandidates, context: leftContext)
+        leftContext.push(session.selectedCandidates)
         resetToComposing()
+    }
+
+    /// 変換せずに確定した文字列を、全体で 1 語とみなして覚える。
+    func rememberCommitted(_ text: String, yomi: String? = nil) {
+        leftContext.push([(surface: text, yomi: yomi ?? text)])
     }
 
     func resetToComposing() {
@@ -399,6 +419,7 @@ extension AkazaInputController {
             commitCurrentState(client: client)
         }
         resetToComposing()
+        leftContext.clear()
         super.deactivateServer(sender)
     }
 }
