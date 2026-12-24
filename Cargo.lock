@@ -32,7 +32,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
- "xdg 2.5.2",
+ "xdg",
 ]
 
 [[package]]
@@ -573,7 +573,7 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
- "xdg 3.0.0",
+ "xdg",
 ]
 
 [[package]]
@@ -1064,12 +1064,6 @@ dependencies = [
  "unicode-xid",
  "wasmparser",
 ]
-
-[[package]]
-name = "xdg"
-version = "2.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "213b7324336b53d2414b2db8537e56544d981803139155afa84f76eeebb7a546"
 
 [[package]]
 name = "xdg"
