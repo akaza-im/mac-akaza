@@ -4,6 +4,8 @@ class CandidateWindowController {
     private let panel: NSPanel
     private let stackView: NSStackView
     private let maxDisplayCount = 9
+    /// 変換中の候補一覧の一番下に出す、0 キー（別表記の選択）の案内
+    private let alternativesHint = "0. ひらがな・カタカナ…"
     private var candidateLabels: [NSTextField] = []
 
     init() {
@@ -38,7 +40,13 @@ class CandidateWindowController {
     }
 
     func show(candidates: [ConvertCandidate], selectedIndex: Int, cursorRect: NSRect) {
-        showSurfaces(candidates.map { $0.surface }, selectedIndex: selectedIndex, cursorRect: cursorRect, stablePosition: false)
+        showSurfaces(
+            candidates.map { $0.surface },
+            selectedIndex: selectedIndex,
+            cursorRect: cursorRect,
+            stablePosition: false,
+            hint: alternativesHint
+        )
     }
 
     private func clearLabels() {
@@ -71,7 +79,9 @@ class CandidateWindowController {
         }
     }
 
-    private func showSurfaces(_ surfaces: [String], selectedIndex: Int, cursorRect: NSRect, stablePosition: Bool) {
+    private func showSurfaces(
+        _ surfaces: [String], selectedIndex: Int, cursorRect: NSRect, stablePosition: Bool, hint: String? = nil
+    ) {
         clearLabels()
 
         guard !surfaces.isEmpty else {
@@ -88,20 +98,22 @@ class CandidateWindowController {
         addCandidateLabels(surfaces: surfaces, pageStart: pageStart, pageEnd: pageEnd, selectedIndex: selectedIndex)
 
         if totalPages > 1 {
-            addPageIndicator(currentPage: currentPage, totalPages: totalPages)
+            addFooterLabel("[\(currentPage + 1)/\(totalPages)]")
+        }
+        if let hint = hint {
+            addFooterLabel(hint)
         }
 
         positionPanel(cursorRect: cursorRect, stablePosition: stablePosition)
     }
 
-    private func addPageIndicator(currentPage: Int, totalPages: Int) {
-        let pageIndicator = NSTextField(labelWithString: "[\(currentPage + 1)/\(totalPages)]")
-        pageIndicator.font = NSFont.systemFont(ofSize: 12)
-        pageIndicator.textColor = NSColor.secondaryLabelColor
-        pageIndicator.alignment = .center
-        pageIndicator.translatesAutoresizingMaskIntoConstraints = false
-        stackView.addArrangedSubview(pageIndicator)
-        candidateLabels.append(pageIndicator)
+    private func addFooterLabel(_ text: String) {
+        let label = NSTextField(labelWithString: text)
+        label.font = NSFont.systemFont(ofSize: 12)
+        label.textColor = NSColor.secondaryLabelColor
+        label.translatesAutoresizingMaskIntoConstraints = false
+        stackView.addArrangedSubview(label)
+        candidateLabels.append(label)
     }
 
     private func positionPanel(cursorRect: NSRect, stablePosition: Bool = false) {
