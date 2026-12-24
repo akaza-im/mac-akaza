@@ -61,6 +61,11 @@ class AkazaServerProcess {
                 return
             }
             do {
+                guard config.matches(try Data(contentsOf: tmpURL)) else {
+                    NSLog("AkazaIME: \(config.fileName) has unexpected content, discarded")
+                    completion(false)
+                    return
+                }
                 try FileManager.default.moveItem(at: tmpURL, to: dest)
                 NSLog("AkazaIME: \(config.fileName) downloaded to \(dest.path)")
                 completion(true)

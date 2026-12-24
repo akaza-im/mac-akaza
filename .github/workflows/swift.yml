@@ -11,7 +11,9 @@ permissions:
 
 jobs:
   swift-build:
-    runs-on: macos-latest
+    # arm64 のランナーは順番待ちで打ち切られることがあるので、Intel を使う。
+    # リリース (release.yml) と同じ macOS 15。
+    runs-on: macos-15-intel
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
