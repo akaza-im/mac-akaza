@@ -85,11 +85,16 @@ class JSONRPCClient {
         }
     }
 
-    func learnAsync(candidates: [(surface: String, yomi: String)]) {
+    func learnAsync(candidates: [(surface: String, yomi: String)], context: LeftContext) {
         let params: [String: Any] = [
-            "candidates": candidates.map { ["surface": $0.surface, "yomi": $0.yomi] }
+            "candidates": Self.wordParams(candidates),
+            "context": Self.wordParams(context.words)
         ]
         sendRequest(method: "learn", params: params) { _ in }
+    }
+
+    private static func wordParams(_ words: [(surface: String, yomi: String)]) -> [[String: String]] {
+        words.map { ["surface": $0.surface, "yomi": $0.yomi] }
     }
 
     func userDictListSync() -> [UserDictEntry]? {
@@ -114,9 +119,9 @@ class JSONRPCClient {
 
     @discardableResult
     func convertAsync(
-        yomi: String, forceRanges: [[Int]]? = nil, completion: @escaping (ConvertResult?) -> Void
+        yomi: String, forceRanges: [[Int]]? = nil, context: LeftContext, completion: @escaping (ConvertResult?) -> Void
     ) -> Int {
-        var params: [String: Any] = ["yomi": yomi]
+        var params: [String: Any] = ["yomi": yomi, "context": Self.wordParams(context.words)]
         if let forceRanges = forceRanges {
             params["force_ranges"] = forceRanges
         }
@@ -135,8 +140,10 @@ class JSONRPCClient {
         }
     }
 
-    func convertKBestAsync(yomi: String, maxPaths: Int, completion: @escaping ([KBestPath]?) -> Void) -> Int {
-        let params: [String: Any] = ["yomi": yomi, "k": maxPaths]
+    func convertKBestAsync(
+        yomi: String, maxPaths: Int, context: LeftContext, completion: @escaping ([KBestPath]?) -> Void
+    ) -> Int {
+        let params: [String: Any] = ["yomi": yomi, "k": maxPaths, "context": Self.wordParams(context.words)]
         return sendRequest(method: "convert_k_best", params: params) { data in
             guard let data = data else {
                 DispatchQueue.main.async { completion(nil) }

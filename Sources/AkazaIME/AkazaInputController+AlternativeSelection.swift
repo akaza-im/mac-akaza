@@ -82,14 +82,16 @@ extension AkazaInputController {
         let alternative = state.alternatives[state.selectedIndex]
         let session = state.conversionSession
 
-        let text = session.clauses.enumerated().compactMap { idx, candidates -> String? in
+        let words = session.clauses.enumerated().compactMap { idx, candidates -> LeftContext.Word? in
             guard !candidates.isEmpty else { return nil }
-            return idx == session.focusedClauseIndex
-                ? alternative
-                : candidates[session.selectedCandidateIndices[idx]].surface
-        }.joined()
+            let selected = candidates[session.selectedCandidateIndices[idx]]
+            let surface = idx == session.focusedClauseIndex ? alternative : selected.surface
+            return (surface: surface, yomi: selected.yomi)
+        }
+        let text = words.map(\.surface).joined()
 
         client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        leftContext.push(words)
         alternativeSelectionState = nil
         resetToComposing()
     }

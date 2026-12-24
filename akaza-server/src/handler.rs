@@ -7,6 +7,7 @@ use libakaza::engine::base::HenkanEngine;
 use libakaza::engine::bigram_word_viterbi_engine::BigramWordViterbiEngine;
 use libakaza::graph::candidate::Candidate;
 use libakaza::kana_kanji::base::KanaKanjiDict;
+use libakaza::left_context::LeftContext;
 use libakaza::lm::base::{SystemBigramLM, SystemUnigramLM};
 use libakaza::lm::system_bigram::MarisaSystemBigramLM;
 use libakaza::lm::system_unigram_lm::MarisaSystemUnigramLM;
@@ -19,6 +20,9 @@ use crate::jsonrpc::*;
 // learn call (each keypress confirmation) caused akaza-server to be killed after ~20h of use.
 // Flush at most once per 5 minutes; always flush on shutdown.
 const FLUSH_INTERVAL: Duration = Duration::from_secs(300);
+
+/// `convert` で比べる分節パターンの数
+pub const CONVERT_K: usize = 10;
 
 pub struct Handler<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> {
     engine: BigramWordViterbiEngine<U, B, KD>,
@@ -144,7 +148,12 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
 
         let char_count = params.yomi.chars().count();
         let t0 = Instant::now();
-        let result = self.engine.convert(&params.yomi, force_ranges.as_deref());
+        let result = self.engine.convert_k_best_with_context(
+            &params.yomi,
+            force_ranges.as_deref(),
+            CONVERT_K,
+            &to_left_context(&params.context),
+        );
         let elapsed = t0.elapsed();
         if elapsed.as_millis() > 200 {
             error!(
@@ -155,8 +164,9 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
         }
 
         match result {
-            Ok(clauses) => {
-                let result = Self::clauses_to_json(&clauses);
+            Ok(paths) => {
+                let clauses = paths.first().map_or(&[][..], |path| &path.segments);
+                let result = Self::clauses_to_json(clauses);
                 Response::success(request.id.clone(), result)
             }
             Err(e) => {
@@ -182,7 +192,12 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             }
         };
 
-        match self.engine.convert_k_best(&params.yomi, None, params.k) {
+        match self.engine.convert_k_best_with_context(
+            &params.yomi,
+            None,
+            params.k,
+            &to_left_context(&params.context),
+        ) {
             Ok(paths) => {
                 let result: Vec<Value> = paths
                     .iter()
@@ -218,13 +233,10 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             }
         };
 
-        let candidates: Vec<Candidate> = params
-            .candidates
-            .iter()
-            .map(|c| Candidate::new(&c.yomi, &c.surface, 0.0))
-            .collect();
+        let candidates = to_candidates(&params.candidates);
 
-        self.engine.learn(&candidates);
+        self.engine
+            .learn_with_context(&candidates, &to_left_context(&params.context));
         info!("Learned {} candidates", candidates.len());
 
         self.learn_dirty = true;
@@ -477,4 +489,15 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             .collect();
         serde_json::to_value(result).unwrap()
     }
+}
+
+fn to_candidates(words: &[WordParam]) -> Vec<Candidate> {
+    words
+        .iter()
+        .map(|word| Candidate::new(&word.yomi, &word.surface, 0.0))
+        .collect()
+}
+
+fn to_left_context(words: &[WordParam]) -> LeftContext {
+    LeftContext::new(&to_candidates(words))
 }
