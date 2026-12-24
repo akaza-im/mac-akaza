@@ -48,16 +48,15 @@ fn main() -> Result<()> {
     }));
 
     let mut dicts: Vec<DictConfig> = Vec::new();
-    if let Ok(basedir) = xdg::BaseDirectories::with_prefix("akaza") {
-        if let Some(path) = basedir.find_data_file("SKK-JISYO.L") {
-            info!("Found SKK-JISYO.L: {}", path.display());
-            dicts.push(DictConfig {
-                path: path.to_string_lossy().to_string(),
-                encoding: DictEncoding::EucJp,
-                dict_type: libakaza::config::DictType::SKK,
-                usage: DictUsage::Normal,
-            });
-        }
+    let basedir = xdg::BaseDirectories::with_prefix("akaza");
+    if let Some(path) = basedir.find_data_file("SKK-JISYO.L") {
+        info!("Found SKK-JISYO.L: {}", path.display());
+        dicts.push(DictConfig {
+            path: path.to_string_lossy().to_string(),
+            encoding: DictEncoding::EucJp,
+            dict_type: libakaza::config::DictType::SKK,
+            usage: DictUsage::Normal,
+        });
     }
 
     for dict_arg in std::env::args().skip(2) {
@@ -104,7 +103,6 @@ fn main() -> Result<()> {
     let unigram_lm = MarisaSystemUnigramLM::load(&format!("{}/unigram.model", model_dir))?;
     let bigram_lm = MarisaSystemBigramLM::load(&format!("{}/bigram.model", model_dir))?;
 
-    let basedir = xdg::BaseDirectories::with_prefix("akaza")?;
     let dict_path_buf = basedir.place_data_file(Path::new("SKK-JISYO.user"))?;
     let dict_path = dict_path_buf
         .to_str()
