@@ -186,24 +186,13 @@ extension AkazaInputController {
     func updateComposingMarkedText(client: any IMKTextInput) {
         let preedit = functionKeyState?.displayText ?? (composedHiragana + romajiConverter.pendingRomaji)
         if preedit.isEmpty {
-            diagSetMarkedText(
-                NSAttributedString(string: ""),
-                selectionRange: NSRange(location: 0, length: 0),
-                client: client,
-                "composing-empty"
-            )
+            showMarkedText(NSAttributedString(string: ""), client: client)
         } else {
             let attrs: [NSAttributedString.Key: Any] = [
                 .underlineStyle: NSUnderlineStyle.single.rawValue
             ]
             let attributed = NSAttributedString(string: preedit, attributes: attrs)
-            let length = (preedit as NSString).length
-            diagSetMarkedText(
-                attributed,
-                selectionRange: NSRange(location: length, length: 0),
-                client: client,
-                "composing"
-            )
+            showMarkedText(attributed, client: client)
         }
     }
 
@@ -227,13 +216,7 @@ extension AkazaInputController {
             attributed.append(segment)
         }
 
-        let fullLength = attributed.length
-        diagSetMarkedText(
-            attributed,
-            selectionRange: NSRange(location: fullLength, length: 0),
-            client: client,
-            "converting"
-        )
+        showMarkedText(attributed, client: client)
     }
 
     func showCandidateWindow(client: any IMKTextInput) {

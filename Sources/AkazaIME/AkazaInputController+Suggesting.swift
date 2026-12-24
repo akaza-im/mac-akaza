@@ -100,7 +100,7 @@ extension AkazaInputController {
     func commitSuggestingText(client: any IMKTextInput) {
         guard case .suggesting(let session) = inputState else { return }
         let text = session.originalHiragana
-        diagInsertText(text, client: client, "commit-suggesting")
+        commitText(text, client: client)
         resetToComposing()
     }
 
