@@ -23,16 +23,8 @@ class AkazaInputController: IMKInputController {
     var alternativeSelectionState: AlternativeSelectionState?
     var leftContext = LeftContext()
 
-    // [diag] コントローラ生成/活性化のチャーン追跡用の連番ID。原因特定後に削除する一時計測。
-    private static var diagCounter = 0
-    let diagID: Int = {
-        AkazaInputController.diagCounter += 1
-        return AkazaInputController.diagCounter
-    }()
-
     override init!(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
         super.init(server: server, delegate: delegate, client: inputClient)
-        NSLog("AkazaIME[diag]: controller init id=\(diagID) \(AkazaInputController.diagClientDescription(inputClient))")
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleRomkanTableDidChange),
@@ -42,7 +34,6 @@ class AkazaInputController: IMKInputController {
     }
 
     deinit {
-        NSLog("AkazaIME[diag]: controller deinit id=\(diagID)")
         NotificationCenter.default.removeObserver(self, name: .romkanTableDidChange, object: nil)
     }
 
@@ -95,8 +86,6 @@ class AkazaInputController: IMKInputController {
 
     private func handleKeyDown(_ event: NSEvent, client: any IMKTextInput) -> Bool {
         let keyCode = event.keyCode
-        // [diag] 往路の生存確認のみ。キー内容はキーロガー化を避けるため記録しない。
-        NSLog("AkazaIME[diag]: handle id=\(diagID) \(AkazaInputController.diagClientDescription(client))")
 
         if isJISKanaKey(keyCode) { return true }
 
@@ -152,7 +141,7 @@ class AkazaInputController: IMKInputController {
 
         // 直接入力モードではかな変換せずそのままコミット（例: "Java" → "Java"）
         if isDirectInputMode {
-            diagInsertText(text, client: client, "space-direct")
+            commitText(text, client: client)
             rememberCommitted(text)
             composedHiragana = ""
             isDirectInputMode = false
@@ -169,12 +158,11 @@ class AkazaInputController: IMKInputController {
 
         cancelPendingSuggest()
         akazaClient.convertAsync(yomi: text, context: leftContext) { [weak self] result in
-            // [diag] 変換応答が返ったのに反映されず破棄される "サイレントドロップ" を検出する。
-            guard let self = self else { AkazaInputController.diagConvertDroppedNoSelf(); return }
+            guard let self = self else { return }
             // 変換待ち中に別のキーが押されて状態が変わった場合は無視
-            guard case .composing = self.inputState else { self.diagConvertDropped("state changed"); return }
-            guard self.composedHiragana == text else { self.diagConvertDropped("composedHiragana changed"); return }
-            guard let result = result, !result.isEmpty else { self.diagConvertDropped("empty/nil result"); return }
+            guard case .composing = self.inputState else { return }
+            guard self.composedHiragana == text else { return }
+            guard let result = result, !result.isEmpty else { return }
 
             let session = ConversionSession(originalHiragana: text, clauses: result)
             self.inputState = .converting(session)
@@ -200,7 +188,7 @@ class AkazaInputController: IMKInputController {
             return true
         }
 
-        diagInsertText(text, client: client, "enter")
+        commitText(text, client: client)
         rememberCommitted(text)
         composedHiragana = ""
         isDirectInputMode = false
@@ -370,7 +358,7 @@ extension AkazaInputController {
             clearInputHistory()
             return
         }
-        diagInsertText(text, client: client, "commit-composing")
+        commitText(text, client: client)
         rememberCommitted(text)
         composedHiragana = ""
         isDirectInputMode = false
@@ -381,7 +369,7 @@ extension AkazaInputController {
     func commitConvertingText(client: any IMKTextInput) {
         guard case .converting(let session) = inputState else { return }
         let text = session.committedText
-        diagInsertText(text, client: client, "commit-converting")
+        commitText(text, client: client)
         akazaClient.learnAsync(candidates: session.selectedCandidates, context: leftContext)
         leftContext.push(session.selectedCandidates)
         resetToComposing()
@@ -415,11 +403,17 @@ extension AkazaInputController {
     }
 }
 
-// MARK: - Deactivate
+// MARK: - Activate / Deactivate
 
 extension AkazaInputController {
+    override open func activateServer(_ sender: Any!) {
+        super.activateServer(sender)
+        // Secure Input 中は keyDown が IME に届かないが、activateServer は届くので、ここで検出する。
+        SecureInputDiagnostics.logIfActive("activateServer")
+        SecureInputNotifier.check()
+    }
+
     override func deactivateServer(_ sender: Any!) {
-        NSLog("AkazaIME[diag]: deactivateServer id=\(diagID) \(AkazaInputController.diagClientDescription(sender))")
         cancelPendingSuggest()
         if let client = sender as? (any IMKTextInput), hasPreedit {
             commitCurrentState(client: client)

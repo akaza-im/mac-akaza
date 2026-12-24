@@ -299,7 +299,7 @@ ps -p 14255 -o pid,lstart,command
 
 §8 で投入した `[diag]` ログ（往路/復路の計測）は原因特定に決定的な役割を果たした
 （「handle だけ来ない」の確定が Secure Input 説への到達に必須だった）。
-Secure Input 検出を常設化した後、過剰な per-key ログは削減してよい。
+Secure Input 検出を常設化したので、2026-12-24 に削除した。Secure Input の検出とログは残している。
 
 ## 付録: 即時回復手段（ユーザー向け）
 
@@ -321,4 +321,4 @@ Secure Input 検出を常設化した後、過剰な per-key ログは削減し�
 - TIS API トグル・システム設定での削除/再追加（2026-06-23）
 - 入力ソースの手動トグル ABC→Akaza（2026-07-13）
 
-状態判定は `defaults read` や TIS dump ではなく、**`~/Library/Logs/AkazaIME/akaza.log` に `handle` が来ているか**で行うこと（§10-2）。
+状態判定は `defaults read` や TIS dump ではなく、**`~/Library/Logs/AkazaIME/akaza.log` に `SECURE EVENT INPUT ACTIVE` が出ているか**で行うこと（§11-4）。
