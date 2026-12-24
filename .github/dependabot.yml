@@ -12,3 +12,21 @@ updates:
       github-actions:
         patterns:
           - "*"
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+      timezone: Asia/Tokyo
+    labels:
+      - dependencies
+    ignore:
+      # モデル (Makefile の MODEL_VERSION) と同じ版に揃える必要があるので、手で更新する
+      - dependency-name: libakaza
+    groups:
+      cargo:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
