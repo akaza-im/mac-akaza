@@ -22,7 +22,7 @@ Primary sources:
 
 The current one-server startup model is consistent with IMKit. `IMKServer` should be created by the input method's main function and kept as the server for client sessions. The previous wake-time experiment that released and recreated `IMKServer` inside the running process was not consistent with the documented model and likely contributed to the 2026-06-26 hang.
 
-The remaining issues are mostly around composition lifecycle coverage and asynchronous callbacks. The highest-priority implementation gap is `commitComposition(_:)`, which IMKit can call independently of `deactivateServer(_:)`.
+The remaining issues are mostly around composition lifecycle coverage and asynchronous callbacks.
 
 ## Documentation contracts relevant to AkazaIME
 
@@ -67,16 +67,9 @@ The `IMKServerInput` informal protocol includes `commitComposition(_:)`. IMKit c
 
 `recognizedEvents(_:)` defaults to key-down events. When an input method only recognizes key-down events, IMKit provides default mouse handling. If there is an active composition and the user clicks outside it, IMKit sends `commitComposition(_:)`.
 
-Issue:
+Current state:
 
-- AkazaIME commits on `deactivateServer(_:)`, but it does not currently implement `commitComposition(_:)`.
-- This leaves an IMKit-standard composition-ending path uncovered.
-
-Recommended fix:
-
-- Implement `commitComposition(_:)` on `AkazaInputController`.
-- If `sender` conforms to `IMKTextInput` and `hasPreedit` is true, call `commitCurrentState(client:)`.
-- Always reset composition state and hide candidate UI afterward.
+- AkazaIME implements `commitComposition(_:)`. It commits the preedit, clears the marked text, and resets composition state, sharing the same path as `deactivateServer(_:)`.
 
 ### `deactivateServer(_:)`
 
@@ -155,7 +148,7 @@ Current state:
 
 ## Prioritized action list
 
-1. Implement `commitComposition(_:)`.
+1. (Done) Implement `commitComposition(_:)`.
 2. Add async callback generation invalidation around conversion and suggestion completions.
 3. Add top-level `TISInputSourceID` to `Info.plist`.
 4. Use the client window level and cursor screen for the custom candidate panel.
