@@ -350,7 +350,7 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
         }
     }
 
-    fn handle_user_dict_add(&self, request: &Request) -> Response {
+    fn handle_user_dict_add(&mut self, request: &Request) -> Response {
         let params: UserDictAddParams = match serde_json::from_value(request.params.clone()) {
             Ok(p) => p,
             Err(e) => {
@@ -362,7 +362,7 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             }
         };
 
-        match self.engine.user_data.lock() {
+        let response = match self.engine.user_data.lock() {
             Ok(mut user_data) => {
                 {
                     let surfaces = user_data.dict.entry(params.yomi.clone()).or_default();
@@ -370,6 +370,8 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                         surfaces.push(params.surface.clone());
                     }
                 }
+
+                self.mark_dict_changed(&mut user_data);
 
                 // Persist to disk
                 let dict: HashMap<String, Vec<String>> =
@@ -397,10 +399,13 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                     "Failed to access user data".to_string(),
                 )
             }
-        }
+        };
+        // ロックを返してから保存する
+        self.flush_learn();
+        response
     }
 
-    fn handle_user_dict_delete(&self, request: &Request) -> Response {
+    fn handle_user_dict_delete(&mut self, request: &Request) -> Response {
         let params: UserDictDeleteParams = match serde_json::from_value(request.params.clone()) {
             Ok(p) => p,
             Err(e) => {
@@ -412,7 +417,7 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             }
         };
 
-        match self.engine.user_data.lock() {
+        let response = match self.engine.user_data.lock() {
             Ok(mut user_data) => {
                 if let Some(surfaces) = user_data.dict.get_mut(&params.yomi) {
                     surfaces.retain(|s| s != &params.surface);
@@ -420,6 +425,8 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                         user_data.dict.remove(&params.yomi);
                     }
                 }
+
+                self.mark_dict_changed(&mut user_data);
 
                 // Persist to disk
                 let dict: HashMap<String, Vec<String>> =
@@ -447,7 +454,20 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                     "Failed to access user data".to_string(),
                 )
             }
-        }
+        };
+        // ロックを返してから保存する
+        self.flush_learn();
+        response
+    }
+
+    /// 登録した単語の変更を、次の `flush_learn` で学習データのファイルにも書くようにする。
+    ///
+    /// 起動時は学習データの `compound_dict.v2.bin` を `SKK-JISYO.user` より優先して読むので、
+    /// こちらも更新しないと、起動し直したときに変更が元に戻る。
+    fn mark_dict_changed(&self, user_data: &mut UserData) {
+        // 何も学習させずに、保存が必要という印だけを付ける
+        user_data.record_entries(&[]);
+        self.learn_flusher.mark_dirty();
     }
 
     fn handle_lookup_unigram(&self, request: &Request) -> Response {
