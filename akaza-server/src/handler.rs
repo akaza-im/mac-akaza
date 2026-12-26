@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use libakaza::dict::skk::write::write_skk_dict;
@@ -11,6 +13,7 @@ use libakaza::left_context::LeftContext;
 use libakaza::lm::base::{SystemBigramLM, SystemUnigramLM};
 use libakaza::lm::system_bigram::MarisaSystemBigramLM;
 use libakaza::lm::system_unigram_lm::MarisaSystemUnigramLM;
+use libakaza::user_side_data::user_data::UserData;
 use log::{error, info};
 use serde_json::Value;
 
@@ -24,13 +27,55 @@ const FLUSH_INTERVAL: Duration = Duration::from_secs(300);
 /// `convert` で比べる分節パターンの数
 pub const CONVERT_K: usize = 10;
 
+/// まだファイルに書いていない学習内容の保存。
+/// SIGTERM を受けたスレッドからも保存できるように、[`Handler`] と分けてある。
+#[derive(Clone)]
+pub struct LearnFlusher {
+    user_data: Arc<Mutex<UserData>>,
+    dirty: Arc<AtomicBool>,
+}
+
+impl LearnFlusher {
+    fn new(user_data: Arc<Mutex<UserData>>) -> Self {
+        Self {
+            user_data,
+            dirty: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    fn mark_dirty(&self) {
+        self.dirty.store(true, Ordering::SeqCst);
+    }
+
+    /// 書いていない内容があれば保存する。保存したら `true` を返す。
+    pub fn flush(&self) -> bool {
+        // 別のスレッドが保存している途中なら、終わるまで待つ
+        let mut user_data = match self.user_data.lock() {
+            Ok(user_data) => user_data,
+            Err(e) => {
+                error!("flush_learn: failed to lock user_data: {}", e);
+                return false;
+            }
+        };
+        if !self.dirty.load(Ordering::SeqCst) {
+            return false;
+        }
+        if let Err(e) = user_data.write_user_files() {
+            error!("flush_learn: failed to save user data: {}", e);
+            return false;
+        }
+        self.dirty.store(false, Ordering::SeqCst);
+        true
+    }
+}
+
 pub struct Handler<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> {
     engine: BigramWordViterbiEngine<U, B, KD>,
     dict_path: String,
     model_dir: String,
     unigram_lm: MarisaSystemUnigramLM,
     bigram_lm: MarisaSystemBigramLM,
-    learn_dirty: bool,
+    learn_flusher: LearnFlusher,
     last_flush: Option<Instant>,
 }
 
@@ -42,33 +87,25 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
         unigram_lm: MarisaSystemUnigramLM,
         bigram_lm: MarisaSystemBigramLM,
     ) -> Self {
+        let learn_flusher = LearnFlusher::new(engine.user_data.clone());
         Self {
             engine,
             dict_path,
             model_dir,
             unigram_lm,
             bigram_lm,
-            learn_dirty: false,
+            learn_flusher,
             last_flush: None,
         }
     }
 
+    pub fn learn_flusher(&self) -> LearnFlusher {
+        self.learn_flusher.clone()
+    }
+
     pub fn flush_learn(&mut self) {
-        if !self.learn_dirty {
-            return;
-        }
-        match self.engine.user_data.lock() {
-            Ok(mut user_data) => {
-                if let Err(e) = user_data.write_user_files() {
-                    error!("flush_learn: failed to save user data: {}", e);
-                } else {
-                    self.learn_dirty = false;
-                    self.last_flush = Some(Instant::now());
-                }
-            }
-            Err(e) => {
-                error!("flush_learn: failed to lock user_data: {}", e);
-            }
+        if self.learn_flusher.flush() {
+            self.last_flush = Some(Instant::now());
         }
     }
 
@@ -239,7 +276,7 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             .learn_with_context(&candidates, &to_left_context(&params.context));
         info!("Learned {} candidates", candidates.len());
 
-        self.learn_dirty = true;
+        self.learn_flusher.mark_dirty();
         let should_flush = self
             .last_flush
             .map(|t| t.elapsed() >= FLUSH_INTERVAL)
