@@ -136,7 +136,7 @@ Recommended fix:
 Current state:
 
 - `ComponentInputModeDict` and `tsInputModeListKey` are present.
-- Japanese and Roman mode IDs begin with `com.github.tokuhirom.inputmethod.Japanese.Akaza`.
+- The only input mode is Japanese, and its ID begins with `com.github.tokuhirom.inputmethod.Japanese.Akaza`.
 - The top-level `TISInputSourceID` is omitted, relying on the default bundle ID behavior.
 
 Recommended hardening:
