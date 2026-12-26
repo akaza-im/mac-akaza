@@ -364,14 +364,9 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
 
         let response = match self.engine.user_data.lock() {
             Ok(mut user_data) => {
-                {
-                    let surfaces = user_data.dict.entry(params.yomi.clone()).or_default();
-                    if !surfaces.contains(&params.surface) {
-                        surfaces.push(params.surface.clone());
-                    }
+                if user_data.add_word(&params.yomi, &params.surface) {
+                    self.learn_flusher.mark_dirty();
                 }
-
-                self.mark_dict_changed(&mut user_data);
 
                 // Persist to disk
                 let dict: HashMap<String, Vec<String>> =
@@ -400,7 +395,9 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                 )
             }
         };
-        // ロックを返してから保存する
+        // ロックを返してから、学習データのファイルにも保存する。起動時は学習データの
+        // `compound_dict.v2.bin` を `SKK-JISYO.user` より優先して読むので、
+        // こちらも更新しないと、起動し直したときに変更が元に戻る。
         self.flush_learn();
         response
     }
@@ -419,14 +416,9 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
 
         let response = match self.engine.user_data.lock() {
             Ok(mut user_data) => {
-                if let Some(surfaces) = user_data.dict.get_mut(&params.yomi) {
-                    surfaces.retain(|s| s != &params.surface);
-                    if surfaces.is_empty() {
-                        user_data.dict.remove(&params.yomi);
-                    }
+                if user_data.remove_word(&params.yomi, &params.surface) {
+                    self.learn_flusher.mark_dirty();
                 }
-
-                self.mark_dict_changed(&mut user_data);
 
                 // Persist to disk
                 let dict: HashMap<String, Vec<String>> =
@@ -455,19 +447,11 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                 )
             }
         };
-        // ロックを返してから保存する
+        // ロックを返してから、学習データのファイルにも保存する。起動時は学習データの
+        // `compound_dict.v2.bin` を `SKK-JISYO.user` より優先して読むので、
+        // こちらも更新しないと、起動し直したときに変更が元に戻る。
         self.flush_learn();
         response
-    }
-
-    /// 登録した単語の変更を、次の `flush_learn` で学習データのファイルにも書くようにする。
-    ///
-    /// 起動時は学習データの `compound_dict.v2.bin` を `SKK-JISYO.user` より優先して読むので、
-    /// こちらも更新しないと、起動し直したときに変更が元に戻る。
-    fn mark_dict_changed(&self, user_data: &mut UserData) {
-        // 何も学習させずに、保存が必要という印だけを付ける
-        user_data.record_entries(&[]);
-        self.learn_flusher.mark_dirty();
     }
 
     fn handle_lookup_unigram(&self, request: &Request) -> Response {
