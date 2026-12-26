@@ -36,6 +36,8 @@ class JSONRPCClient {
 
     private let lock = NSLock()
     private var pendingRequests: [Int: (Data?) -> Void] = [:]
+    /// いま応答を読んでいるパイプ。再起動前のパイプと区別するために持つ
+    private var currentStdout: Pipe?
 
     init(serverProcess: AkazaServerProcess) {
         self.serverProcess = serverProcess
@@ -44,8 +46,13 @@ class JSONRPCClient {
         }
     }
 
+    /// メインスレッドから呼ぶこと。
     func startReaderLoop() {
+        ServerReadiness.shared.markNotReady()
         guard let stdout = serverProcess.stdoutPipe else { return }
+
+        // 前のプロセスに送ったリクエストには、もう応答が来ない
+        failAllPending(replacingStdoutWith: stdout)
 
         let queue = DispatchQueue(label: "im.akaza.jsonrpc.reader")
         self.readerQueue = queue
@@ -58,7 +65,7 @@ class JSONRPCClient {
                 let chunk = handle.availableData
                 if chunk.isEmpty {
                     // EOF - server terminated
-                    self?.failAllPending()
+                    self?.failAllPending(ofStdout: stdout)
                     break
                 }
                 buffer.append(chunk)
@@ -71,6 +78,22 @@ class JSONRPCClient {
                     guard !lineData.isEmpty else { continue }
                     self?.handleResponse(lineData)
                 }
+            }
+        }
+
+        waitUntilReady(stdout: stdout)
+    }
+
+    /// akaza-server は辞書とモデルを読み込んでからリクエストを読み始めるので、
+    /// 最初の応答が返ったら変換できる。
+    private func waitUntilReady(stdout: Pipe) {
+        sendRequest(method: "ping", params: [:]) { [weak self] data in
+            guard data != nil else { return }
+            DispatchQueue.main.async {
+                // 応答を受け取ったあとに再起動していたら、新しいプロセスの応答を待つ
+                guard let self = self, self.serverProcess.stdoutPipe === stdout else { return }
+                NSLog("AkazaIME: akaza-server is ready")
+                ServerReadiness.shared.markReady()
             }
         }
     }
@@ -245,14 +268,25 @@ class JSONRPCClient {
         callback?(data)
     }
 
-    private func failAllPending() {
-        let callbacks = lock.withLock { () -> [Int: (Data?) -> Void] in
-            let all = pendingRequests
-            pendingRequests.removeAll()
-            return all
+    /// 終了したプロセスに送ったリクエストを失敗させる。
+    /// 再起動のあとで古いパイプの終端を読んだときは、新しいプロセスへのリクエストが対象になってしまうので何もしない。
+    private func failAllPending(ofStdout stdout: Pipe) {
+        let callbacks = lock.withLock { currentStdout === stdout ? takeAllPending() : [] }
+        callbacks.forEach { $0(nil) }
+    }
+
+    private func failAllPending(replacingStdoutWith stdout: Pipe) {
+        let callbacks = lock.withLock { () -> [(Data?) -> Void] in
+            currentStdout = stdout
+            return takeAllPending()
         }
-        for (_, callback) in callbacks {
-            callback(nil)
-        }
+        callbacks.forEach { $0(nil) }
+    }
+
+    /// lock を取ってから呼ぶこと。
+    private func takeAllPending() -> [(Data?) -> Void] {
+        let all = Array(pendingRequests.values)
+        pendingRequests.removeAll()
+        return all
     }
 }

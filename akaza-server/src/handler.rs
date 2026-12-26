@@ -94,6 +94,8 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
         info!("Received request: method={}", request.method);
 
         let response = match request.method.as_str() {
+            // 辞書とモデルを読み込むまでリクエストを読まないので、応答が返れば変換できる
+            "ping" => Response::success(request.id, serde_json::json!({})),
             "convert" => self.handle_convert(&request),
             "convert_k_best" => self.handle_convert_k_best(&request),
             "learn" => self.handle_learn(&request),
