@@ -29,7 +29,7 @@ class PreferencesWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "Akaza 設定"
+        window.title = "\(BuildInfo.isDev ? "Akaza Dev" : "Akaza") 設定 — \(BuildInfo.version)"
         window.contentView = tabView
         window.center()
         window.isReleasedWhenClosed = false

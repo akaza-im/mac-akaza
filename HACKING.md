@@ -113,7 +113,31 @@ Akaza.app/
 ## ビルド・インストール
 
 ```bash
-make install
+make install    # ~/Library/Input Methods/AkazaDev.app にインストール
+make uninstall  # AkazaDev.app を削除
+```
+
+### 開発ビルドと配布版
+
+`make install` で入るのは **開発ビルド (AkazaDev.app)** で、配布版 (Akaza.app) とは別の IME として扱われる。
+両方を同時にインストールしても衝突しない。
+
+| | 配布版 | 開発ビルド |
+|---|---|---|
+| インストール先 | `~/Library/Input Methods/Akaza.app` | `~/Library/Input Methods/AkazaDev.app` |
+| bundle ID | `com.github.tokuhirom.inputmethod.Japanese.Akaza` | `com.github.tokuhirom.inputmethod.Japanese.AkazaDev` |
+| 入力ソース名 | Akaza (日本語) | Akaza Dev (日本語) |
+| 学習データ・ユーザー辞書 | `~/.local/share/akaza/` | `~/.local/share/akaza-dev/akaza/` |
+| ログ | `~/Library/Logs/AkazaIME/` | `~/Library/Logs/AkazaIME-dev/` |
+| 設定 (UserDefaults) | bundle ID ごとに別 | 〃 |
+
+どちらが動いているかは、入力メニューの一番下に出るバージョン表示（例: `Akaza Dev v2026.1219.0-3-gabcdef-dirty`）と設定画面のタイトルでわかる。
+バージョンは release ではタグ名、開発ビルドでは `git describe` の結果が `CFBundleShortVersionString` に入る。
+
+開発ビルドの学習データは空から始まる。配布版のデータで試したい場合はコピーする（暗号化キーごとコピーすること）。
+
+```bash
+mkdir -p ~/.local/share/akaza-dev && cp -a ~/.local/share/akaza ~/.local/share/akaza-dev/
 ```
 
 ### コード変更後の反映
@@ -121,8 +145,10 @@ make install
 `make install` 後、以下のコマンドで IME を再起動すれば反映される。ログアウト・ログインは不要。
 
 ```bash
-killall AkazaIME
+pkill -f AkazaDev.app/Contents/MacOS/AkazaIME
 ```
+
+（`killall AkazaIME` だと配布版も止まる。）
 
 次にテキスト入力欄にフォーカスすると、macOS が新しいバイナリで自動的に再起動する。
 
@@ -135,7 +161,7 @@ killall AkazaIME
 ### akaza-server に直接変換リクエストを送る
 
 ```bash
-MODEL="/Users/$(whoami)/Library/Input Methods/Akaza.app/Contents/Resources/model"
+MODEL="/Users/$(whoami)/Library/Input Methods/AkazaDev.app/Contents/Resources/model"
 SERVER="$(pwd)/target/release/akaza-server"
 
 printf '{"jsonrpc":"2.0","id":1,"method":"convert","params":{"yomi":"あらいだそう"}}\n' \
