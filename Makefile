@@ -21,7 +21,7 @@ PLIST = $(APP)/Contents/Info.plist
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo unknown)
 # CFBundleVersion は数字とドットだけにする (v2026.1219.0-3-gabc → 2026.1219.0)
 BUNDLE_VERSION = $(shell echo "$(VERSION)" | sed -E 's/^v//; s/-.*//')
-MODEL_VERSION = v2026.1223.0
+MODEL_VERSION = v2026.1226.0
 MODEL_DIR = $(OUTDIR)/model/$(MODEL_VERSION)
 MODEL_TARBALL = $(MODEL_DIR)/akaza-default-model.tar.gz
 
