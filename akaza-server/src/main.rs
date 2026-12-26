@@ -15,6 +15,8 @@ use libakaza::lm::system_unigram_lm::MarisaSystemUnigramLM;
 use libakaza::user_side_data::encryption_key::load_or_create_default_encryption_key;
 use libakaza::user_side_data::user_data::UserData;
 use log::info;
+use signal_hook::consts::SIGTERM;
+use signal_hook::iterator::Signals;
 
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn"))
@@ -112,6 +114,8 @@ fn main() -> Result<()> {
     let mut handler =
         handler::Handler::new(engine, dict_path, model_dir.clone(), unigram_lm, bigram_lm);
 
+    flush_learn_on_sigterm(handler.learn_flusher())?;
+
     let stdin = io::stdin();
     let mut stdout = io::stdout();
 
@@ -135,5 +139,21 @@ fn main() -> Result<()> {
 
     handler.flush_learn();
     info!("akaza-server shutting down");
+    Ok(())
+}
+
+/// SIGTERM を受けたら、学習内容を保存してから終了する。
+///
+/// Swift 側は、スリープからの復帰・辞書の設定変更・IME の終了のときに SIGTERM で akaza-server を止める。
+fn flush_learn_on_sigterm(flusher: handler::LearnFlusher) -> Result<()> {
+    let mut signals = Signals::new([SIGTERM])?;
+    std::thread::Builder::new()
+        .name("sigterm".to_string())
+        .spawn(move || {
+            if signals.forever().next().is_some() {
+                flusher.flush();
+                std::process::exit(0);
+            }
+        })?;
     Ok(())
 }
