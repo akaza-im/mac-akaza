@@ -1,5 +1,27 @@
 # Changelog
 
+## [v2026.1226.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1219.0...v2026.1226.0) - 2026-12-26
+
+- ダウンロードした辞書の内容を確かめてから保存する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/134
+- 変換候補の一番下に 0 キーの案内を表示する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/131
+- CI を macOS arm64 のランナーの順番待ちで止まらないようにする by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/138
+- akaza を v2026.1223.0 に更新する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/129
+- akaza-session を使わない理由を ADR に残す by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/132
+- 直前に確定した語を変換に使う by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/130
+- リリースでは、ビルドが終わってから署名の証明書を読み込む by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/133
+- スリープ復帰の調査用に入れていたログを削除する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/135
+- Rust の依存を更新し、更新を自動で受け取れるようにする by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/136
+- 同じ PR の古い Swift ビルドを止める by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/139
+- chore(deps): bump the cargo group with 3 updates by @dependabot[bot] in https://github.com/akaza-im/mac-akaza/pull/141
+- chore(deps): bump the github-actions group with 2 updates by @dependabot[bot] in https://github.com/akaza-im/mac-akaza/pull/140
+- xdg を 3.0 に更新する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/143
+- 辞書の準備中もひらがなを入力でき、準備ができたら変換する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/148
+- akaza-server を止めるとき、保存していない学習内容を書き込む by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/149
+- 動いていない Roman モードを入力ソースから外す by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/147
+- CI で Swift のテストを実行する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/145
+- 入力の途中で入力ソースを切り替えたときに文字列が二重に入る問題を直す by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/144
+- make install の開発ビルドを配布版と別の IME (Akaza Dev) にする by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/150
+
 ## [v2026.1219.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1218.0...v2026.1219.0) - 2026-12-19
 
 - CI のジョブ名を rust-build / swift-build に変更する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/125
