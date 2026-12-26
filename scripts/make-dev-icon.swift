@@ -9,7 +9,7 @@ import AppKit
 
 let args = CommandLine.arguments
 guard args.count >= 3 else {
-    FileHandle.standardError.write("usage: make-dev-icon.swift <input> <output> [--banner]\n".data(using: .utf8)!)
+    FileHandle.standardError.write(Data("usage: make-dev-icon.swift <input> <output> [--banner]\n".utf8))
     exit(1)
 }
 let inputPath = args[1]
@@ -22,7 +22,7 @@ guard let srcImage = NSImage(contentsOfFile: inputPath),
         .max(by: { $0.pixelsWide < $1.pixelsWide })
         ?? srcImage.tiffRepresentation.flatMap({ NSBitmapImageRep(data: $0) })
 else {
-    FileHandle.standardError.write("cannot load \(inputPath)\n".data(using: .utf8)!)
+    FileHandle.standardError.write(Data("cannot load \(inputPath)\n".utf8))
     exit(1)
 }
 
@@ -95,6 +95,6 @@ guard let data else { exit(1) }
 do {
     try data.write(to: URL(fileURLWithPath: outputPath))
 } catch {
-    FileHandle.standardError.write("cannot write \(outputPath): \(error)\n".data(using: .utf8)!)
+    FileHandle.standardError.write(Data("cannot write \(outputPath): \(error)\n".utf8))
     exit(1)
 }
