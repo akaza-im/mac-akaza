@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2026.1226.2](https://github.com/akaza-im/mac-akaza/compare/v2026.1226.1...v2026.1226.2) - 2026-12-26
+
+- 変換中に Control+delete で、選んでいる単語の学習内容を忘れる by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/154
+
 ## [v2026.1226.1](https://github.com/akaza-im/mac-akaza/compare/v2026.1226.0...v2026.1226.1) - 2026-12-26
 
 - SwiftLint を CI の Linux ランナーで実行する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/151
