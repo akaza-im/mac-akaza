@@ -49,6 +49,12 @@ pub struct WordParam {
     pub yomi: String,
 }
 
+#[derive(Debug, Serialize)]
+pub struct ForgetResult {
+    /// 学習した内容がなければ `false`
+    pub forgotten: bool,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct UserDictAddParams {
     pub yomi: String,

@@ -59,6 +59,28 @@ final class CandidateNavigationTests: XCTestCase {
         XCTAssertEqual(session.selectedCandidates.first?.surface, "i")
     }
 
+    func testForgetCandidateEvent() throws {
+        let controller = try XCTUnwrap(AkazaInputController(server: nil, delegate: nil, client: nil))
+        let delete = makeKeyDownEvent(characters: "\u{7F}", keyCode: 51, flags: .control)
+        XCTAssertFalse(controller.isForgetCandidateEvent(delete), "変換中でなければ Backspace として扱う")
+
+        controller.inputState = .converting(makeConversionSession(original: "alpha", surfaces: ["alpha"]))
+        XCTAssertTrue(controller.isForgetCandidateEvent(delete))
+        let forwardDelete = makeKeyDownEvent(
+            characters: "\u{F728}", keyCode: 117, flags: [.control, .function]
+        )
+        XCTAssertTrue(controller.isForgetCandidateEvent(forwardDelete))
+
+        let others = [
+            makeKeyDownEvent(characters: "\u{7F}", keyCode: 51),
+            makeKeyDownEvent(characters: "\u{7F}", keyCode: 51, flags: [.control, .shift]),
+            makeKeyDownEvent(characters: "\u{08}", keyCode: 4, flags: .control)
+        ]
+        for event in others {
+            XCTAssertFalse(controller.isForgetCandidateEvent(event))
+        }
+    }
+
     private func makeConversionSession(original: String, surfaces: [String]) -> ConversionSession {
         let clauses = [
             surfaces.map { surface in

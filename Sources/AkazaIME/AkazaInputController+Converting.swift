@@ -141,7 +141,7 @@ extension AkazaInputController {
                   current.originalHiragana == originalHiragana else { return }
             guard let result = result, !result.isEmpty else { return }
 
-            var newSession = ConversionSession(originalHiragana: yomi, clauses: result)
+            var newSession = ConversionSession(originalHiragana: yomi, clauses: result, forceRanges: forceRanges)
             newSession.focusedClauseIndex = min(focusedIndex, newSession.clauses.count - 1)
             self.inputState = .converting(newSession)
             self.updateConvertingMarkedText(client: client)
@@ -163,7 +163,7 @@ extension AkazaInputController {
                   current.originalHiragana == originalHiragana else { return }
             guard let result = result, !result.isEmpty else { return }
 
-            var newSession = ConversionSession(originalHiragana: yomi, clauses: result)
+            var newSession = ConversionSession(originalHiragana: yomi, clauses: result, forceRanges: forceRanges)
             newSession.focusedClauseIndex = min(focusedIndex, newSession.clauses.count - 1)
             self.inputState = .converting(newSession)
             self.updateConvertingMarkedText(client: client)
@@ -219,7 +219,7 @@ extension AkazaInputController {
         showMarkedText(attributed, client: client)
     }
 
-    func showCandidateWindow(client: any IMKTextInput) {
+    func showCandidateWindow(client: any IMKTextInput, notice: String? = nil) {
         guard case .converting(let session) = inputState else { return }
 
         let candidates = session.focusedDisplayCandidates
@@ -234,7 +234,8 @@ extension AkazaInputController {
         Self.candidateWindow.show(
             candidates: candidates,
             selectedIndex: session.focusedDisplaySelectedIndex,
-            cursorRect: lineHeightRect
+            cursorRect: lineHeightRect,
+            notice: notice
         )
     }
 }

@@ -41,13 +41,14 @@ class CandidateWindowController {
         }
     }
 
-    func show(candidates: [ConvertCandidate], selectedIndex: Int, cursorRect: NSRect) {
+    /// notice があれば、0 キーの案内の代わりに一番下に出す。
+    func show(candidates: [ConvertCandidate], selectedIndex: Int, cursorRect: NSRect, notice: String? = nil) {
         showSurfaces(
             candidates.map { $0.surface },
             selectedIndex: selectedIndex,
             cursorRect: cursorRect,
             stablePosition: false,
-            hint: alternativesHint
+            hint: notice ?? alternativesHint
         )
     }
 

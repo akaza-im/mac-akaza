@@ -11,10 +11,13 @@ struct ConversionSession {
     let clauses: [[ConvertCandidate]]
     var focusedClauseIndex: Int = 0
     var selectedCandidateIndices: [Int]
+    /// 文節の長さを変えて変換したときの区切り。変えていなければ nil
+    let forceRanges: [[Int]]?
 
-    init(originalHiragana: String, clauses: [[ConvertCandidate]]) {
+    init(originalHiragana: String, clauses: [[ConvertCandidate]], forceRanges: [[Int]]? = nil) {
         self.originalHiragana = originalHiragana
         self.clauses = clauses
+        self.forceRanges = forceRanges
         self.selectedCandidateIndices = Array(repeating: 0, count: clauses.count)
     }
 
@@ -77,6 +80,33 @@ struct ConversionSession {
         }
         selectedCandidateIndices[focusedClauseIndex] = rawIndex
         return true
+    }
+
+    /// 選択中の文節で選んでいる候補
+    var focusedCandidate: ConvertCandidate? {
+        let candidates = focusedCandidates
+        guard focusedSelectedIndex < candidates.count else { return nil }
+        return candidates[focusedSelectedIndex]
+    }
+
+    /// 学習データが変わったあとに変換し直した結果で、候補を入れ替える。
+    ///
+    /// 文節の区切りとほかの文節で選んだ候補は、できるだけ残す。
+    /// resetClauseIndex の文節は、第 1 候補に戻す。
+    func reconverted(with paths: [[[ConvertCandidate]]], resetClauseIndex: Int) -> ConversionSession? {
+        let samePath = paths.first { path in path.map { $0.first?.yomi ?? "" } == clauseYomis }
+        guard let clauses = samePath ?? paths.first, !clauses.isEmpty else { return nil }
+
+        var session = ConversionSession(
+            originalHiragana: originalHiragana, clauses: clauses, forceRanges: forceRanges
+        )
+        guard samePath != nil else { return session }
+        session.focusedClauseIndex = focusedClauseIndex
+        for (index, candidates) in clauses.enumerated() where index != resetClauseIndex && !candidates.isEmpty {
+            let surface = self.clauses[index][selectedCandidateIndices[index]].surface
+            session.selectedCandidateIndices[index] = candidates.firstIndex { $0.surface == surface } ?? 0
+        }
+        return session
     }
 
     // MARK: - Clause boundary manipulation
