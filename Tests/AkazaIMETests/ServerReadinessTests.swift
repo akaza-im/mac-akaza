@@ -53,7 +53,7 @@ final class ServerReadinessTests: XCTestCase {
         let client = MockTextInput()
         let controller = try makeController()
 
-        type("ka", controller: controller, client: client)
+        type("か", controller: controller, client: client)
         XCTAssertEqual(controller.composedHiragana, "か")
         XCTAssertFalse(AkazaInputController.candidateWindow.isVisible)
 
@@ -65,14 +65,14 @@ final class ServerReadinessTests: XCTestCase {
         let client = MockTextInput()
         let controller = try makeController()
 
-        type("ka", controller: controller, client: client)
+        type("か", controller: controller, client: client)
         XCTAssertTrue(controller.handle(makeKeyDownEvent(characters: " ", keyCode: 49), client: client))
         XCTAssertEqual(controller.composedHiragana, "か")
         XCTAssertNotNil(controller.actionWhenServerReady)
         XCTAssertTrue(AkazaInputController.candidateWindow.isVisible)
 
         // 入力を続けると、お知らせは消える
-        type("ki", controller: controller, client: client)
+        type("き", controller: controller, client: client)
         XCTAssertEqual(controller.composedHiragana, "かき")
         XCTAssertFalse(AkazaInputController.candidateWindow.isVisible)
     }
@@ -81,7 +81,7 @@ final class ServerReadinessTests: XCTestCase {
         let client = MockTextInput()
         let controller = try makeController()
 
-        type("ka", controller: controller, client: client)
+        type("か", controller: controller, client: client)
         _ = controller.handle(makeKeyDownEvent(characters: " ", keyCode: 49), client: client)
         _ = controller.handle(makeKeyDownEvent(characters: "\u{1B}", keyCode: 53), client: client)
 
@@ -134,6 +134,7 @@ final class ServerReadinessTests: XCTestCase {
         try XCTUnwrap(AkazaInputController(server: nil, delegate: nil, client: nil))
     }
 
+    /// テストではローマ字の変換表を読み込めないので、かなを直接入力する。
     private func type(_ text: String, controller: AkazaInputController, client: MockTextInput) {
         for char in text {
             XCTAssertTrue(controller.handle(makeKeyDownEvent(characters: String(char), keyCode: 0), client: client))
