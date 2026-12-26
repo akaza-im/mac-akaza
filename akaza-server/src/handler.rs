@@ -136,6 +136,7 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             "convert" => self.handle_convert(&request),
             "convert_k_best" => self.handle_convert_k_best(&request),
             "learn" => self.handle_learn(&request),
+            "forget" => self.handle_forget(&request),
             "user_dict_list" => self.handle_user_dict_list(&request),
             "user_dict_add" => self.handle_user_dict_add(&request),
             "user_dict_delete" => self.handle_user_dict_delete(&request),
@@ -288,6 +289,40 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
         }
 
         Response::success(request.id.clone(), Value::Bool(true))
+    }
+
+    fn handle_forget(&mut self, request: &Request) -> Response {
+        let word: WordParam = match serde_json::from_value(request.params.clone()) {
+            Ok(p) => p,
+            Err(e) => {
+                return Response::error(
+                    request.id.clone(),
+                    INVALID_PARAMS,
+                    format!("Invalid params: {}", e),
+                );
+            }
+        };
+
+        let forgotten = match self.engine.user_data.lock() {
+            Ok(mut user_data) => forget_learned(&mut user_data, &word),
+            Err(e) => {
+                error!("forget: failed to lock user_data: {}", e);
+                return Response::error(
+                    request.id.clone(),
+                    INTERNAL_ERROR,
+                    "Failed to access user data".to_string(),
+                );
+            }
+        };
+        if forgotten {
+            // 消したはずの内容がファイルに残らないように、次の保存を待たずに書く
+            self.learn_flusher.mark_dirty();
+            self.flush_learn();
+        }
+        Response::success(
+            request.id.clone(),
+            serde_json::to_value(ForgetResult { forgotten }).unwrap(),
+        )
     }
 
     fn handle_user_dict_list(&self, request: &Request) -> Response {
@@ -530,6 +565,24 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
     }
 }
 
+/// 単語について学習した内容を忘れる。学習した内容がなければ `false` を返す。
+///
+/// `UserData::forget` は `dict` からも単語を消すが、ここでは `dict` に入っているのは
+/// 利用者が登録した単語なので残す。
+fn forget_learned(user_data: &mut UserData, word: &WordParam) -> bool {
+    let candidate = Candidate::new(&word.yomi, &word.surface, 0.0);
+    let Some(registered) = user_data.dict.remove(&word.yomi) else {
+        return user_data.forget(&candidate);
+    };
+    // 登録した単語の読みで区切れなくならないように、読みは使われていることにしておく
+    user_data
+        .dict
+        .insert(word.yomi.clone(), vec![String::new()]);
+    let forgotten = user_data.forget(&candidate);
+    user_data.dict.insert(word.yomi.clone(), registered);
+    forgotten
+}
+
 fn to_candidates(words: &[WordParam]) -> Vec<Candidate> {
     words
         .iter()
@@ -539,4 +592,60 @@ fn to_candidates(words: &[WordParam]) -> Vec<Candidate> {
 
 fn to_left_context(words: &[WordParam]) -> LeftContext {
     LeftContext::new(&to_candidates(words))
+}
+
+#[cfg(test)]
+mod tests {
+    use libakaza::graph::word_node::WordNode;
+
+    use super::*;
+
+    fn word(surface: &str, yomi: &str) -> WordParam {
+        WordParam {
+            surface: surface.to_string(),
+            yomi: yomi.to_string(),
+        }
+    }
+
+    fn is_learned(user_data: &UserData, word: &WordParam) -> bool {
+        let node = WordNode::new(0, &word.surface, &word.yomi, None, false);
+        let bos = WordNode::new(0, "__BOS__", "__BOS__", None, false);
+        user_data.get_unigram_cost(&node).is_some()
+            || user_data.get_bigram_cost(&bos, &node).is_some()
+    }
+
+    #[test]
+    fn forgets_only_the_word() {
+        let (gokan, other) = (word("五感", "ごかん"), word("互換", "ごかん"));
+        let mut user_data = UserData::default();
+        for it in [&gokan, &other] {
+            user_data.record_entries(&[Candidate::new(&it.yomi, &it.surface, 0.0)]);
+        }
+        assert!(is_learned(&user_data, &gokan));
+
+        assert!(forget_learned(&mut user_data, &gokan));
+        assert!(!is_learned(&user_data, &gokan));
+        assert!(is_learned(&user_data, &other));
+        assert!(user_data.dict.is_empty());
+        assert!(!forget_learned(&mut user_data, &gokan));
+    }
+
+    #[test]
+    fn keeps_registered_words() {
+        let akaza = word("藜", "あかざ");
+        let registered = vec!["藜".to_string(), "赤座".to_string()];
+        let mut user_data = UserData::default();
+        user_data
+            .dict
+            .insert(akaza.yomi.clone(), registered.clone());
+
+        // 登録しただけなら、学習していない
+        assert!(!forget_learned(&mut user_data, &akaza));
+        assert_eq!(user_data.dict[&akaza.yomi], registered);
+
+        user_data.record_entries(&[Candidate::new(&akaza.yomi, &akaza.surface, 0.0)]);
+        assert!(forget_learned(&mut user_data, &akaza));
+        assert!(!is_learned(&user_data, &akaza));
+        assert_eq!(user_data.dict[&akaza.yomi], registered);
+    }
 }

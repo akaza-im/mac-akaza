@@ -19,6 +19,19 @@ final class LeftContextTests: XCTestCase {
         XCTAssertEqual(surfaces(context), ["私"])
     }
 
+    func testForget() {
+        var context = LeftContext()
+        context.push([word("私"), word("の")])
+        context.forget(word("名前"))
+        XCTAssertEqual(surfaces(context), ["私", "の"])
+        context.forget(word("私"))
+        XCTAssertEqual(surfaces(context), ["の"])
+
+        context.push([word("名前")])
+        context.forget(word("名前"))
+        XCTAssertTrue(context.words.isEmpty)
+    }
+
     func testClear() {
         var context = LeftContext()
         context.push([word("私")])

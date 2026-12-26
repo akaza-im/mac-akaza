@@ -18,6 +18,11 @@ struct UserDictEntry: Decodable {
     let surfaces: [String]
 }
 
+struct ForgetResult: Decodable {
+    /// 学習した内容がなければ false
+    let forgotten: Bool
+}
+
 struct ModelInfo: Decodable {
     let akazaDataVersion: String?
     let buildTimestamp: String?
@@ -114,6 +119,14 @@ class JSONRPCClient {
             "context": Self.wordParams(context.words)
         ]
         sendRequest(method: "learn", params: params) { _ in }
+    }
+
+    /// 単語について学習した内容を忘れる。失敗したら completion に nil を渡す。
+    func forgetAsync(surface: String, yomi: String, completion: @escaping (ForgetResult?) -> Void) {
+        sendRequest(method: "forget", params: ["surface": surface, "yomi": yomi]) { data in
+            let result = data.flatMap { try? JSONDecoder().decode(ForgetResult.self, from: $0) }
+            DispatchQueue.main.async { completion(result) }
+        }
     }
 
     private static func wordParams(_ words: [(surface: String, yomi: String)]) -> [[String: String]] {

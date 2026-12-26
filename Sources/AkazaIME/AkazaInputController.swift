@@ -98,6 +98,8 @@ class AkazaInputController: IMKInputController {
 
         if isJISKanaKey(keyCode) { return true }
 
+        if isForgetCandidateEvent(event) { return handleForgetCandidate(client: client) }
+
         if isBackspaceEvent(event, keyCode: keyCode) {
             return handleBackspaceEvent(event: event, client: client)
         }

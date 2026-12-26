@@ -87,6 +87,19 @@ akaza-server は、辞書とモデルを読み込んでからリクエストを�
 {"jsonrpc":"2.0","id":3,"method":"learn","params":{"candidates":[{"surface":"私","yomi":"わたし"}]}}
 ```
 
+**`forget`** - 単語について学習した内容を忘れる
+
+回数と、その単語を含む前後のつながりを消し、すぐに保存する。ユーザー辞書に登録した単語は残る。
+学習した内容がなければ `forgotten` は `false` になる。
+
+```json
+// Request
+{"jsonrpc":"2.0","id":4,"method":"forget","params":{"surface":"私","yomi":"わたし"}}
+
+// Response
+{"jsonrpc":"2.0","id":4,"result":{"forgotten":true}}
+```
+
 ## バンドル構成
 
 ```

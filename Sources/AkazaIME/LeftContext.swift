@@ -17,6 +17,14 @@ struct LeftContext {
         words = (words + newWords.filter { !$0.surface.isEmpty }).suffix(Self.maxWords)
     }
 
+    /// word と、それより前の語を忘れる。
+    ///
+    /// 途中の語だけを抜くと、隣り合っていない語がつながって見えてしまうため。
+    mutating func forget(_ word: Word) {
+        guard let index = words.lastIndex(where: { $0 == word }) else { return }
+        words.removeSubrange(...index)
+    }
+
     mutating func clear() {
         words.removeAll()
     }
