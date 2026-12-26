@@ -35,8 +35,7 @@ private func setupApplicationMenu() {
 }
 
 private func setupLogging() {
-    let logDir = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Logs/AkazaIME")
+    let logDir = BuildInfo.logDirectory()
     try? FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
 
     let logFile = logDir.appendingPathComponent("akaza.log")
@@ -61,7 +60,7 @@ private func getConnectionName() -> String {
 
 setupLogging()
 setupApplicationMenu()
-NSLog("AkazaIME: starting")
+NSLog("AkazaIME: starting \(BuildInfo.displayString)")
 
 let connectionName = getConnectionName()
 NSLog("AkazaIME: connection name = \(connectionName)")

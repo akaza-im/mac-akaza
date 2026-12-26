@@ -14,12 +14,7 @@ class AkazaServerProcess {
     private var terminationObserver: NSObjectProtocol?
 
     private func akazaDataDir() -> URL? {
-        guard let xdgData = ProcessInfo.processInfo.environment["XDG_DATA_HOME"]
-            .map({ URL(fileURLWithPath: $0) })
-            ?? Optional(FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent(".local/share"))
-        else { return nil }
-        return xdgData.appendingPathComponent("akaza")
+        return BuildInfo.xdgDataHome().appendingPathComponent("akaza")
     }
 
     func dictPath(for config: DownloadableDictConfig) -> URL? {
@@ -106,6 +101,12 @@ class AkazaServerProcess {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: serverPath)
         proc.arguments = [modelPath] + downloadedPaths + Settings.shared.additionalDictPaths
+        // dev ビルドは配布版と学習データ・ユーザー辞書・辞書キャッシュを分けるため
+        // XDG_DATA_HOME / XDG_CACHE_HOME を差し替える
+        var env = ProcessInfo.processInfo.environment
+        env["XDG_DATA_HOME"] = BuildInfo.xdgDataHome().path
+        env["XDG_CACHE_HOME"] = BuildInfo.xdgCacheHome().path
+        proc.environment = env
 
         let stdin = Pipe()
         let stdout = Pipe()

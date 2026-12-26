@@ -1,11 +1,31 @@
-OUTDIR = out/
-APP = $(OUTDIR)/Akaza.app
+OUTDIR = out
 INSTALL_DIR = $(HOME)/Library/Input Methods
+LSREGISTER = /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+PLISTBUDDY = /usr/libexec/PlistBuddy
+
+# VARIANT=release: 配布版 (Akaza.app)。release workflow が使う。
+# VARIANT=dev:     開発ビルド (AkazaDev.app)。make install が使う。
+#   配布版と同時にインストールしても衝突しないよう、bundle ID・入力モード ID・接続名を
+#   AkazaDev に差し替え、表示名を "Akaza Dev" にする。学習データも別ディレクトリを使う
+#   (BuildInfo.swift 参照)。
+VARIANT ?= release
+ifeq ($(VARIANT),dev)
+APP_NAME = AkazaDev
+else
+APP_NAME = Akaza
+endif
+APP = $(OUTDIR)/$(APP_NAME).app
+PLIST = $(APP)/Contents/Info.plist
+
+# CFBundleShortVersionString に入れる。release workflow はタグ名を渡す。
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo unknown)
+# CFBundleVersion は数字とドットだけにする (v2026.1219.0-3-gabc → 2026.1219.0)
+BUNDLE_VERSION = $(shell echo "$(VERSION)" | sed -E 's/^v//; s/-.*//')
 MODEL_VERSION = v2026.1223.0
 MODEL_DIR = $(OUTDIR)/model/$(MODEL_VERSION)
 MODEL_TARBALL = $(MODEL_DIR)/akaza-default-model.tar.gz
 
-.PHONY: all build build-universal bundle install clean download-model
+.PHONY: all build build-universal bundle install uninstall clean download-model
 
 all: build
 
@@ -52,14 +72,49 @@ bundle: download-model
 	cp -r resources/* $(APP)/Contents/Resources/
 	cp $(MODEL_DIR)/akaza-default-model/*.model $(APP)/Contents/Resources/model/
 	cp $(MODEL_DIR)/akaza-default-model/SKK-JISYO.* $(APP)/Contents/Resources/model/
+ifeq ($(VARIANT),dev)
+	sed -i '' 's/inputmethod\.Japanese\.Akaza/inputmethod.Japanese.AkazaDev/g' \
+		$(PLIST) $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
+	sed -i '' 's/= "Akaza/= "Akaza Dev/' $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
+	$(PLISTBUDDY) -c "Set :CFBundleName Akaza Dev" -c "Set :CFBundleDisplayName Akaza Dev" $(PLIST)
+	# テンプレート扱いだと単色で描かれて黄色が出ないので、開発ビルドはカラーのまま表示させる
+	$(PLISTBUDDY) -c "Set :TISIconIsTemplate false" $(PLIST)
+	# アイコンも背景を黄色にして配布版と見分けられるようにする (アプリアイコンには DEV の帯も付ける)
+	swift scripts/make-dev-icon.swift resources/akaza.tiff $(APP)/Contents/Resources/akaza.tiff
+	rm -rf $(OUTDIR)/AkazaDev.iconset && mkdir -p $(OUTDIR)/AkazaDev.iconset
+	swift scripts/make-dev-icon.swift resources/akaza.png $(OUTDIR)/AkazaDev.iconset/icon_512x512.png --banner
+	cp $(OUTDIR)/AkazaDev.iconset/icon_512x512.png $(APP)/Contents/Resources/akaza.png
+	iconutil -c icns $(OUTDIR)/AkazaDev.iconset -o $(APP)/Contents/Resources/akaza.icns
+	rm -rf $(OUTDIR)/AkazaDev.iconset
+endif
+	for kv in "CFBundleShortVersionString=$(VERSION)" "CFBundleVersion=$(BUNDLE_VERSION)" "AkazaBuildVariant=$(VARIANT)"; do \
+		key=$${kv%%=*}; val=$${kv#*=}; \
+		$(PLISTBUDDY) -c "Delete :$$key" $(PLIST) 2>/dev/null || true; \
+		$(PLISTBUDDY) -c "Add :$$key string $$val" $(PLIST); \
+	done
 	codesign --force --deep --sign - $(APP)
 
-install: build bundle
-	rm -rf "$(INSTALL_DIR)/Akaza.app"
-	cp -a $(APP) "$(INSTALL_DIR)/"
-	# out/ 側のバンドルが LaunchServices に登録されると入力メニューに
-	# 同じ入力モードが二重表示されるため、登録を解除しておく
-	/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$(PWD)/$(APP)" || true
+# 開発ビルドを ~/Library/Input Methods/AkazaDev.app としてインストールする。
+# 配布版 (Akaza.app) とは別の入力ソース「Akaza Dev」として並べて使える。
+install: build
+	$(MAKE) bundle VARIANT=dev
+	rm -rf "$(INSTALL_DIR)/AkazaDev.app"
+	# out/ に .app を残すと LaunchServices に登録され、入力メニューに同じ入力モードが
+	# 二重表示される原因になるため、コピーではなく移動して登録も解除しておく
+	mv $(OUTDIR)/AkazaDev.app "$(INSTALL_DIR)/"
+	$(LSREGISTER) -u "$(CURDIR)/$(OUTDIR)/AkazaDev.app" 2>/dev/null || true
+	$(LSREGISTER) -f "$(INSTALL_DIR)/AkazaDev.app"
+	@# 配布版は Developer ID で署名されている。ad-hoc 署名の Akaza.app は旧方式の make install で入れたもの
+	@if [ -d "$(INSTALL_DIR)/Akaza.app" ] && \
+		codesign -dv "$(INSTALL_DIR)/Akaza.app" 2>&1 | grep -q '^Signature=adhoc'; then \
+		echo ""; \
+		echo "NOTE: $(INSTALL_DIR)/Akaza.app は ad-hoc 署名で、旧方式の make install で入れた開発ビルドと思われます。"; \
+		echo "      配布版で置き換えるか、不要なら削除してください。"; \
+	fi
+
+uninstall:
+	rm -rf "$(INSTALL_DIR)/AkazaDev.app"
+	$(LSREGISTER) -u "$(INSTALL_DIR)/AkazaDev.app" 2>/dev/null || true
 
 clean:
 	rm -rf .build/ $(OUTDIR)/ target/

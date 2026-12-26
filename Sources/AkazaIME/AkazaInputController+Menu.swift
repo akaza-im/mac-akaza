@@ -34,6 +34,11 @@ extension AkazaInputController {
             title: "設定...", action: #selector(openSettings(_:)), keyEquivalent: "")
         settingsItem.target = self
         menu.addItem(settingsItem)
+        // 配布版と開発ビルド (make install) のどちらが動いているか一目でわかるように表示する
+        menu.addItem(NSMenuItem.separator())
+        let versionItem = NSMenuItem(title: BuildInfo.displayString, action: nil, keyEquivalent: "")
+        versionItem.isEnabled = false
+        menu.addItem(versionItem)
         return menu
     }
 

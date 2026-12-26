@@ -9,9 +9,11 @@ Mac 用の日本語かな漢字変換 IME。
 
 ## インストール
 
-```bash
-make install
-```
+[Releases](https://github.com/akaza-im/mac-akaza/releases) から `Akaza.zip` をダウンロードして展開し、
+`Akaza.app` を `~/Library/Input Methods/` に置く。
+
+ソースからビルドする場合は `make install`。開発ビルドは `~/Library/Input Methods/AkazaDev.app` に
+入り、入力ソース「Akaza Dev」として配布版と別に追加される（詳細は HACKING.md）。
 
 初回インストール後はログアウト・ログインが必要。
 
@@ -62,13 +64,14 @@ killall AkazaIME
 1. ログを確認する
 
 ```bash
-tail -50 ~/Library/Logs/AkazaIME/akaza.log
+tail -50 ~/Library/Logs/AkazaIME/akaza.log      # 配布版
+tail -50 ~/Library/Logs/AkazaIME-dev/akaza.log  # 開発ビルド (make install)
 ```
 
 2. `make install` を再実行する（モデルデータが未配置の場合）
 
 ```bash
-make install && killall AkazaIME
+make install && pkill -f AkazaDev.app/Contents/MacOS/AkazaIME
 ```
 
 ## Known Issues

@@ -30,9 +30,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       - name: Bundle app
-        run: make bundle
+        run: make bundle VERSION="$TAG"
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
 
       # 証明書が要るのはここから。ビルドが終わってから読み込む
       - name: Import Code-Signing Certificates

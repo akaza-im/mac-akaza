@@ -15,7 +15,8 @@ macOS 用日本語 IME。Swift (InputMethodKit) フロントエンド + Rust (ak
 
 - Swift 部分: Xcode プロジェクト (`AkazaIME.xcodeproj`) でビルド
 - Rust 部分 (akaza-server): `cargo build --release`
-- インストール先: `~/Library/Input Methods/Akaza.app`
+- インストール先: 配布版は `~/Library/Input Methods/Akaza.app`、`make install` の開発ビルドは `~/Library/Input Methods/AkazaDev.app`
+  - 開発ビルドは bundle ID・入力モード ID・接続名が `AkazaDev`、学習データは `~/.local/share/akaza-dev/akaza/`、辞書キャッシュは `~/.cache/akaza-dev/akaza/`、ログは `~/Library/Logs/AkazaIME-dev/` で、配布版と衝突しない（HACKING.md 参照）
 - モデルデータ: `Contents/Resources/model/` に配置（akaza-default-model の GitHub Releases からダウンロード）
 
 ## コーディング規約
@@ -89,8 +90,9 @@ Swift 側の NSLog は unified logging に流れる。
 akaza-server 単体を起動して直接 stderr を確認する。
 
 ```sh
-MODEL="$HOME/Library/Input Methods/Akaza.app/Contents/Resources/model"
-SERVER="$HOME/Library/Input Methods/Akaza.app/Contents/MacOS/akaza-server"
+# 開発ビルド (make install) の場合。配布版は Akaza.app
+MODEL="$HOME/Library/Input Methods/AkazaDev.app/Contents/Resources/model"
+SERVER="$HOME/Library/Input Methods/AkazaDev.app/Contents/MacOS/akaza-server"
 "$SERVER" "$MODEL" 2>&1 >/dev/null
 ```
 
@@ -151,7 +153,7 @@ akaza-default-model は **akaza 本体リポジトリ (akaza-im/akaza) にモノ
 インストール済みのモデルとビルド済みバイナリを使い、JSON-RPC で変換結果を確認する。
 
 ```sh
-MODEL="/Users/$(whoami)/Library/Input Methods/Akaza.app/Contents/Resources/model"
+MODEL="/Users/$(whoami)/Library/Input Methods/AkazaDev.app/Contents/Resources/model"
 SERVER="/path/to/mac-akaza/target/release/akaza-server"
 
 # convert: Viterbi 最良パス（実際に変換されるもの）
