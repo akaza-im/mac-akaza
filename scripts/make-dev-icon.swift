@@ -42,8 +42,8 @@ func pixel(_ col: Int, _ row: Int) -> RGB {
 }
 
 // 背景色は左上の画素、文字色は緑成分が最も小さい画素とみなす
-let bg = pixel(0, 0)
-var glyph = bg
+let background = pixel(0, 0)
+var glyph = background
 for row in 0..<height {
     for col in 0..<width {
         let src = pixel(col, row)
@@ -58,8 +58,8 @@ let devBackground = RGB(red: 0.98, green: 0.80, blue: 0.05)
 for row in 0..<height {
     for col in 0..<width {
         let src = pixel(col, row)
-        let ratio = bg.green == glyph.green
-            ? 0 : min(max((bg.green - src.green) / (bg.green - glyph.green), 0), 1)
+        let ratio = background.green == glyph.green
+            ? 0 : min(max((background.green - src.green) / (background.green - glyph.green), 0), 1)
         let out = RGB(
             red: ratio * glyph.red + (1 - ratio) * devBackground.red,
             green: ratio * glyph.green + (1 - ratio) * devBackground.green,
