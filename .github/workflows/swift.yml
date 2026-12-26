@@ -15,6 +15,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  swiftlint:
+    # ビルドは要らないので、順番待ちの長い macOS ではなく Linux で動かす。
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Install SwiftLint
+      env:
+        # 版は mise.toml に合わせる。mise.toml の版を上げたら、このハッシュも更新する。
+        SWIFTLINT_SHA256: dd1017cfd20a1457f264590bcb5875a6ee06cd75b9a9d4f77cd43a552499143b
+      run: |
+        version=$(sed -n 's/^swiftlint = "\(.*\)"$/\1/p' mise.toml)
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 -o swiftlint.zip \
+          "https://github.com/realm/SwiftLint/releases/download/${version}/swiftlint_linux_amd64.zip"
+        echo "${SWIFTLINT_SHA256}  swiftlint.zip" | sha256sum --check
+        unzip -q swiftlint.zip swiftlint-static -d swiftlint
+    # swiftlint-static は SourceKit を使わないので、statement_position だけは検査されない。
+    # このルールは、手元の lefthook (macOS 版の SwiftLint) が検査する。
+    - name: Lint
+      run: '"$RUNNER_TEMP/swiftlint/swiftlint-static" lint --strict --reporter github-actions-logging'
+
   swift-build:
     # arm64 のランナーは順番待ちで打ち切られることがあるので、Intel を使う。
     # リリース (release.yml) と同じ macOS 15。
