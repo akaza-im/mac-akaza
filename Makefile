@@ -77,6 +77,13 @@ ifeq ($(VARIANT),dev)
 		$(PLIST) $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
 	sed -i '' 's/= "Akaza/= "Akaza Dev/' $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
 	$(PLISTBUDDY) -c "Set :CFBundleName Akaza Dev" -c "Set :CFBundleDisplayName Akaza Dev" $(PLIST)
+	# アイコンも背景を黄色にして配布版と見分けられるようにする (アプリアイコンには DEV の帯も付ける)
+	swift scripts/make-dev-icon.swift resources/akaza.tiff $(APP)/Contents/Resources/akaza.tiff
+	rm -rf $(OUTDIR)/AkazaDev.iconset && mkdir -p $(OUTDIR)/AkazaDev.iconset
+	swift scripts/make-dev-icon.swift resources/akaza.png $(OUTDIR)/AkazaDev.iconset/icon_512x512.png --banner
+	cp $(OUTDIR)/AkazaDev.iconset/icon_512x512.png $(APP)/Contents/Resources/akaza.png
+	iconutil -c icns $(OUTDIR)/AkazaDev.iconset -o $(APP)/Contents/Resources/akaza.icns
+	rm -rf $(OUTDIR)/AkazaDev.iconset
 endif
 	for kv in "CFBundleShortVersionString=$(VERSION)" "CFBundleVersion=$(BUNDLE_VERSION)" "AkazaBuildVariant=$(VARIANT)"; do \
 		key=$${kv%%=*}; val=$${kv#*=}; \
