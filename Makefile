@@ -77,9 +77,9 @@ ifeq ($(VARIANT),dev)
 		$(PLIST) $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
 	sed -i '' 's/= "Akaza/= "Akaza Dev/' $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
 	$(PLISTBUDDY) -c "Set :CFBundleName Akaza Dev" -c "Set :CFBundleDisplayName Akaza Dev" $(PLIST)
-	# テンプレート扱いだと単色で描かれて黄色が出ないので、開発ビルドはカラーのまま表示させる
+	@# テンプレート扱いだと単色で描かれて黄色が出ないので、開発ビルドはカラーのまま表示させる
 	$(PLISTBUDDY) -c "Set :TISIconIsTemplate false" $(PLIST)
-	# アイコンも背景を黄色にして配布版と見分けられるようにする (アプリアイコンには DEV の帯も付ける)
+	@# アイコンも背景を黄色にして配布版と見分けられるようにする (アプリアイコンには DEV の帯も付ける)
 	swift scripts/make-dev-icon.swift resources/akaza.tiff $(APP)/Contents/Resources/akaza.tiff
 	rm -rf $(OUTDIR)/AkazaDev.iconset && mkdir -p $(OUTDIR)/AkazaDev.iconset
 	swift scripts/make-dev-icon.swift resources/akaza.png $(OUTDIR)/AkazaDev.iconset/icon_512x512.png --banner
@@ -99,8 +99,8 @@ endif
 install: build
 	$(MAKE) bundle VARIANT=dev
 	rm -rf "$(INSTALL_DIR)/AkazaDev.app"
-	# out/ に .app を残すと LaunchServices に登録され、入力メニューに同じ入力モードが
-	# 二重表示される原因になるため、コピーではなく移動して登録も解除しておく
+	@# out/ に .app を残すと LaunchServices に登録され、入力メニューに同じ入力モードが
+	@# 二重表示される原因になるため、コピーではなく移動して登録も解除しておく
 	mv $(OUTDIR)/AkazaDev.app "$(INSTALL_DIR)/"
 	$(LSREGISTER) -u "$(CURDIR)/$(OUTDIR)/AkazaDev.app" 2>/dev/null || true
 	$(LSREGISTER) -f "$(INSTALL_DIR)/AkazaDev.app"
