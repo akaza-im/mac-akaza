@@ -77,6 +77,8 @@ ifeq ($(VARIANT),dev)
 		$(PLIST) $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
 	sed -i '' 's/= "Akaza/= "Akaza Dev/' $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
 	$(PLISTBUDDY) -c "Set :CFBundleName Akaza Dev" -c "Set :CFBundleDisplayName Akaza Dev" $(PLIST)
+	# テンプレート扱いだと単色で描かれて黄色が出ないので、開発ビルドはカラーのまま表示させる
+	$(PLISTBUDDY) -c "Set :TISIconIsTemplate false" $(PLIST)
 	# アイコンも背景を黄色にして配布版と見分けられるようにする (アプリアイコンには DEV の帯も付ける)
 	swift scripts/make-dev-icon.swift resources/akaza.tiff $(APP)/Contents/Resources/akaza.tiff
 	rm -rf $(OUTDIR)/AkazaDev.iconset && mkdir -p $(OUTDIR)/AkazaDev.iconset
@@ -102,10 +104,11 @@ install: build
 	mv $(OUTDIR)/AkazaDev.app "$(INSTALL_DIR)/"
 	$(LSREGISTER) -u "$(CURDIR)/$(OUTDIR)/AkazaDev.app" 2>/dev/null || true
 	$(LSREGISTER) -f "$(INSTALL_DIR)/AkazaDev.app"
+	@# 配布版は Developer ID で署名されている。ad-hoc 署名の Akaza.app は旧方式の make install で入れたもの
 	@if [ -d "$(INSTALL_DIR)/Akaza.app" ] && \
-		! $(PLISTBUDDY) -c "Print :AkazaBuildVariant" "$(INSTALL_DIR)/Akaza.app/Contents/Info.plist" >/dev/null 2>&1; then \
+		codesign -dv "$(INSTALL_DIR)/Akaza.app" 2>&1 | grep -q '^Signature=adhoc'; then \
 		echo ""; \
-		echo "NOTE: $(INSTALL_DIR)/Akaza.app は旧方式の make install で入れた開発ビルドです。"; \
+		echo "NOTE: $(INSTALL_DIR)/Akaza.app は ad-hoc 署名で、旧方式の make install で入れた開発ビルドと思われます。"; \
 		echo "      配布版で置き換えるか、不要なら削除してください。"; \
 	fi
 

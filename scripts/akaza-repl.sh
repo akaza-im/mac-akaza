@@ -23,7 +23,10 @@ EOF
 
 # Defaults
 SERVER=""
-MODEL="${HOME}/Library/Input Methods/Akaza.app/Contents/Resources/model"
+# make install の開発ビルド (AkazaDev.app) があればそちらを、なければ配布版 (Akaza.app) を使う
+INSTALLED_APP="${HOME}/Library/Input Methods/AkazaDev.app"
+[[ -d "$INSTALLED_APP" ]] || INSTALLED_APP="${HOME}/Library/Input Methods/Akaza.app"
+MODEL="${INSTALLED_APP}/Contents/Resources/model"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -52,8 +55,8 @@ done
 if [[ -z "$SERVER" ]]; then
   if [[ -x "./target/debug/akaza-server" ]]; then
     SERVER="./target/debug/akaza-server"
-  elif [[ -x "${HOME}/Library/Input Methods/Akaza.app/Contents/MacOS/akaza-server" ]]; then
-    SERVER="${HOME}/Library/Input Methods/Akaza.app/Contents/MacOS/akaza-server"
+  elif [[ -x "${INSTALLED_APP}/Contents/MacOS/akaza-server" ]]; then
+    SERVER="${INSTALLED_APP}/Contents/MacOS/akaza-server"
   else
     echo "Error: akaza-server not found. Use --server to specify the path." >&2
     exit 1

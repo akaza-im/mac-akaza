@@ -128,6 +128,7 @@ make uninstall  # AkazaDev.app を削除
 | bundle ID | `com.github.tokuhirom.inputmethod.Japanese.Akaza` | `com.github.tokuhirom.inputmethod.Japanese.AkazaDev` |
 | 入力ソース名 | Akaza (日本語) | Akaza Dev (日本語) |
 | 学習データ・ユーザー辞書 | `~/.local/share/akaza/` | `~/.local/share/akaza-dev/akaza/` |
+| 辞書キャッシュ | `~/.cache/akaza/` | `~/.cache/akaza-dev/akaza/` |
 | ログ | `~/Library/Logs/AkazaIME/` | `~/Library/Logs/AkazaIME-dev/` |
 | 設定 (UserDefaults) | bundle ID ごとに別 | 〃 |
 
@@ -135,8 +136,11 @@ make uninstall  # AkazaDev.app を削除
 バージョンは release ではタグ名、開発ビルドでは `git describe` の結果が `CFBundleShortVersionString` に入る。
 
 開発ビルドの学習データは空から始まる。配布版のデータで試したい場合はコピーする（暗号化キーごとコピーすること）。
+動いている akaza-server は終了時や次の保存時に手元の学習データで上書きするので、先に開発ビルドを止めてからコピーする。
 
 ```bash
+pkill -f AkazaDev.app/Contents/MacOS/AkazaIME
+rm -rf ~/.local/share/akaza-dev/akaza
 mkdir -p ~/.local/share/akaza-dev && cp -a ~/.local/share/akaza ~/.local/share/akaza-dev/
 ```
 

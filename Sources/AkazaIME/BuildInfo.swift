@@ -4,8 +4,8 @@ import Foundation
 ///
 /// `make install` で入れる開発ビルドは、配布版と同時にインストールしても衝突しないよう
 /// bundle ID・入力モード ID・接続名を `AkazaDev` に差し替え、Info.plist に
-/// `AkazaBuildVariant = dev` を入れている (Makefile の bundle-dev 参照)。
-/// 学習データ・ユーザー辞書も配布版とは別のディレクトリを使う。
+/// `AkazaBuildVariant = dev` を入れている (`make bundle VARIANT=dev`)。
+/// 学習データ・ユーザー辞書・辞書キャッシュも配布版とは別のディレクトリを使う。
 enum BuildInfo {
     static let variantKey = "AkazaBuildVariant"
 
@@ -37,6 +37,20 @@ enum BuildInfo {
     ) -> URL {
         let base = environment["XDG_DATA_HOME"].map { URL(fileURLWithPath: $0) }
             ?? homeDirectory.appendingPathComponent(".local/share")
+        return isDev ? base.appendingPathComponent("akaza-dev") : base
+    }
+
+    /// akaza-server (libakaza) に渡す XDG_CACHE_HOME。
+    /// libakaza はこの下の `akaza/` に辞書キャッシュ (lexicon.cache 等) を置く。
+    /// キャッシュの有効性判定にはモデルのパスが含まれるため、共有すると配布版と開発ビルドが
+    /// 互いのキャッシュを無効化して起動のたびに再構築が走る。dev ビルドは `<XDG_CACHE_HOME>/akaza-dev` を使う。
+    static func xdgCacheHome(
+        isDev: Bool = BuildInfo.isDev,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        let base = environment["XDG_CACHE_HOME"].map { URL(fileURLWithPath: $0) }
+            ?? homeDirectory.appendingPathComponent(".cache")
         return isDev ? base.appendingPathComponent("akaza-dev") : base
     }
 

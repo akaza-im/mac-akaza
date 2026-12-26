@@ -16,7 +16,7 @@ macOS 用日本語 IME。Swift (InputMethodKit) フロントエンド + Rust (ak
 - Swift 部分: Xcode プロジェクト (`AkazaIME.xcodeproj`) でビルド
 - Rust 部分 (akaza-server): `cargo build --release`
 - インストール先: 配布版は `~/Library/Input Methods/Akaza.app`、`make install` の開発ビルドは `~/Library/Input Methods/AkazaDev.app`
-  - 開発ビルドは bundle ID・入力モード ID・接続名が `AkazaDev`、学習データは `~/.local/share/akaza-dev/akaza/`、ログは `~/Library/Logs/AkazaIME-dev/` で、配布版と衝突しない（HACKING.md 参照）
+  - 開発ビルドは bundle ID・入力モード ID・接続名が `AkazaDev`、学習データは `~/.local/share/akaza-dev/akaza/`、辞書キャッシュは `~/.cache/akaza-dev/akaza/`、ログは `~/Library/Logs/AkazaIME-dev/` で、配布版と衝突しない（HACKING.md 参照）
 - モデルデータ: `Contents/Resources/model/` に配置（akaza-default-model の GitHub Releases からダウンロード）
 
 ## コーディング規約

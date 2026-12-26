@@ -101,9 +101,11 @@ class AkazaServerProcess {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: serverPath)
         proc.arguments = [modelPath] + downloadedPaths + Settings.shared.additionalDictPaths
-        // dev ビルドは配布版と学習データ・ユーザー辞書を分けるため XDG_DATA_HOME を差し替える
+        // dev ビルドは配布版と学習データ・ユーザー辞書・辞書キャッシュを分けるため
+        // XDG_DATA_HOME / XDG_CACHE_HOME を差し替える
         var env = ProcessInfo.processInfo.environment
         env["XDG_DATA_HOME"] = BuildInfo.xdgDataHome().path
+        env["XDG_CACHE_HOME"] = BuildInfo.xdgCacheHome().path
         proc.environment = env
 
         let stdin = Pipe()
