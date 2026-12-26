@@ -154,6 +154,10 @@ extension AkazaInputController {
             Self.candidateWindow.hide()
             return
         }
+        guard ServerReadiness.shared.isReady else {
+            postponeSuggest(client: client)
+            return
+        }
         guard yomi != latestSuggestYomi else { return }
 
         latestSuggestYomi = yomi

@@ -8,6 +8,8 @@ class CandidateWindowController {
     private let alternativesHint = "0. ひらがな・カタカナ…"
     private var candidateLabels: [NSTextField] = []
 
+    var isVisible: Bool { panel.isVisible }
+
     init() {
         panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
@@ -164,6 +166,13 @@ class CandidateWindowController {
 
     func showAlternatives(_ alternatives: [String], selectedIndex: Int, cursorRect: NSRect) {
         showSurfaces(alternatives, selectedIndex: selectedIndex, cursorRect: cursorRect, stablePosition: false)
+    }
+
+    /// 候補の代わりにお知らせを 1 行表示する。
+    func showNotice(_ text: String, cursorRect: NSRect) {
+        clearLabels()
+        addFooterLabel(text)
+        positionPanel(cursorRect: cursorRect)
     }
 
     func hide() {

@@ -31,10 +31,17 @@ class AkazaInputController: IMKInputController {
             name: .romkanTableDidChange,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleServerDidBecomeReady),
+            name: .akazaServerDidBecomeReady,
+            object: nil
+        )
     }
 
     deinit {
         NotificationCenter.default.removeObserver(self, name: .romkanTableDidChange, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .akazaServerDidBecomeReady, object: nil)
     }
 
     @objc private func handleRomkanTableDidChange() {
@@ -44,6 +51,8 @@ class AkazaInputController: IMKInputController {
 
     var pendingSuggestRequestID: Int?
     var latestSuggestYomi: String?
+    /// 変換の準備ができたら行う処理。準備中に最後に求められた変換かサジェストだけを覚える。
+    var actionWhenServerReady: (() -> Void)?
 
     var candidateWindowVisibilityPolicy: CandidateWindowVisibilityPolicy {
         CandidateWindowVisibilityPolicy(
@@ -157,6 +166,11 @@ class AkazaInputController: IMKInputController {
         Self.candidateWindow.hide()
 
         cancelPendingSuggest()
+        startConversionWhenReady(yomi: text, client: client)
+        return true
+    }
+
+    func startConversion(yomi text: String, client: any IMKTextInput) {
         akazaClient.convertAsync(yomi: text, context: leftContext) { [weak self] result in
             guard let self = self else { return }
             // 変換待ち中に別のキーが押されて状態が変わった場合は無視
@@ -170,7 +184,6 @@ class AkazaInputController: IMKInputController {
             self.updateConvertingMarkedText(client: client)
             self.updateConversionCandidateWindow(client: client, trigger: .conversionStarted)
         }
-        return true
     }
 
     private func handleEnterInComposing(client: any IMKTextInput) -> Bool {
@@ -205,6 +218,7 @@ class AkazaInputController: IMKInputController {
         rawRomajiInput = ""
         romajiConverter.clear()
         clearInputHistory()
+        Self.candidateWindow.hide()
         updateComposingMarkedText(client: client)
         return true
     }
@@ -364,6 +378,7 @@ extension AkazaInputController {
         isDirectInputMode = false
         rawRomajiInput = ""
         clearInputHistory()
+        Self.candidateWindow.hide()
     }
 
     func commitConvertingText(client: any IMKTextInput) {
@@ -382,6 +397,7 @@ extension AkazaInputController {
 
     func resetToComposing() {
         cancelPendingSuggest()
+        actionWhenServerReady = nil
         functionKeyState = nil
         alternativeSelectionState = nil
         inputState = .composing

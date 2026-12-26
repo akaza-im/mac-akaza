@@ -2,8 +2,9 @@ import Cocoa
 
 class AkazaServerProcess {
     private var process: Process?
-    private(set) var stdinPipe: Pipe?
-    private(set) var stdoutPipe: Pipe?
+    // テストで差し替えるので private(set) にしない
+    var stdinPipe: Pipe?
+    var stdoutPipe: Pipe?
 
     private var restartCount = 0
     private var shouldRestart = true
