@@ -61,34 +61,11 @@
           <string>akaza.tiff</string>
         </dict>
 
-        <key>com.github.tokuhirom.inputmethod.Japanese.Akaza.Roman</key>
-        <dict>
-          <key>TISInputSourceID</key>
-          <string>com.github.tokuhirom.inputmethod.Japanese.Akaza.Roman</string>
-          <key>TISIntendedLanguage</key>
-          <string>en</string>
-          <key>tsInputModeScriptKey</key>
-          <string>smRoman</string>
-          <key>tsInputModeDefaultStateKey</key>
-          <true/>
-          <key>tsInputModeIsVisibleKey</key>
-          <true/>
-          <key>tsInputModePrimaryInScriptKey</key>
-          <false/>
-          <key>tsInputModeJISKeyboardShortcutKey</key>
-          <integer>3</integer>
-          <key>tsInputModeMenuIconFileKey</key>
-          <string>akaza.tiff</string>
-          <key>tsInputModePaletteIconFileKey</key>
-          <string>akaza.tiff</string>
-        </dict>
-
       </dict>
 
       <key>tsVisibleInputModeOrderedArrayKey</key>
       <array>
         <string>com.github.tokuhirom.inputmethod.Japanese.Akaza.Japanese</string>
-        <string>com.github.tokuhirom.inputmethod.Japanese.Akaza.Roman</string>
       </array>
     </dict>
 
