@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2026.1226.1](https://github.com/akaza-im/mac-akaza/compare/v2026.1226.0...v2026.1226.1) - 2026-12-26
+
+- SwiftLint を CI の Linux ランナーで実行する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/151
+- akaza を v2026.1226.0 に更新する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/153
+
 ## [v2026.1226.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1219.0...v2026.1226.0) - 2026-12-26
 
 - ダウンロードした辞書の内容を確かめてから保存する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/134
