@@ -431,11 +431,26 @@ extension AkazaInputController {
 
     override func deactivateServer(_ sender: Any!) {
         cancelPendingSuggest()
-        if let client = sender as? (any IMKTextInput), hasPreedit {
+        endComposition(client: sender as? (any IMKTextInput))
+        super.deactivateServer(sender)
+    }
+
+    /// 入力ソースの切り替えや、未確定文字列の外側のクリックなどで、アプリケーションが入力の終了を求めたときに呼ばれる。
+    /// ここで確定しないと、未確定文字列をアプリケーションが確定したあとに
+    /// deactivateServer でも確定してしまい、同じ文字列が二重に入ることがある (#67)。
+    override func commitComposition(_ sender: Any!) {
+        endComposition(client: (sender as? (any IMKTextInput)) ?? client())
+    }
+
+    private func endComposition(client: (any IMKTextInput)?) {
+        // 未確定文字列がないときは client に何も送らない。
+        // 空の setMarkedText でも、選択中の文字列を消してしまうおそれがある。
+        if let client, hasPreedit {
             commitCurrentState(client: client)
+            // 確定した文字列が client に未確定のまま残ると、あとで client が重ねて確定してしまう。
+            showMarkedText(NSAttributedString(string: ""), client: client)
         }
         resetToComposing()
         leftContext.clear()
-        super.deactivateServer(sender)
     }
 }
