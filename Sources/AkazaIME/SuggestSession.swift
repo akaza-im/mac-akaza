@@ -20,7 +20,7 @@ struct SuggestSession {
     }
 
     var displayTexts: [String] {
-        distinctPathProjection.displayedElements.map(Self.displayText(for:))
+        distinctPathProjection.displayedElements.map(label(for:))
     }
 
     var selectedDisplayIndex: Int {
@@ -39,8 +39,7 @@ struct SuggestSession {
         guard selectedPathIndex < paths.count else {
             return ConversionSession(originalHiragana: originalHiragana, clauses: [])
         }
-        let clauses = paths[selectedPathIndex].segments
-        return ConversionSession(originalHiragana: originalHiragana, clauses: clauses)
+        return ConversionSession(typedHiragana: originalHiragana, path: paths[selectedPathIndex])
     }
 
     private static func displayText(for path: KBestPath) -> String {
@@ -49,8 +48,15 @@ struct SuggestSession {
         }.joined()
     }
 
+    /// 打ち間違いを直した変換結果には、直す前と後の読みを添える。
+    private func label(for path: KBestPath) -> String {
+        let text = Self.displayText(for: path)
+        guard let correction = path.correction else { return text }
+        return "\(text)（補正: \(originalHiragana) → \(correction.yomi)）"
+    }
+
     private var distinctPathProjection: DistinctDisplayProjection<KBestPath> {
-        DistinctDisplayProjection(elements: paths, key: Self.displayText(for:))
+        DistinctDisplayProjection(elements: paths, key: label(for:))
     }
 
     private mutating func moveDisplayedPath(offset: Int) {

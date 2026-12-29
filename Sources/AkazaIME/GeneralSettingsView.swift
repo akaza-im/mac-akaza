@@ -8,6 +8,11 @@ class GeneralSettingsView: NSView {
         target: nil,
         action: nil
     )
+    private let correctTyposCheckbox = NSButton(
+        checkboxWithTitle: "ローマ字の打ち間違いを直して変換",
+        target: nil,
+        action: nil
+    )
     private let notifyOnSecureInputCheckbox = NSButton(
         checkboxWithTitle: "他アプリの Secure Input で日本語入力が無効になったら通知",
         target: nil,
@@ -51,17 +56,9 @@ class GeneralSettingsView: NSView {
 
         let romkanLabel = setupRomkanControls()
 
-        showPredictiveCandidatesCheckbox.translatesAutoresizingMaskIntoConstraints = false
-        showPredictiveCandidatesCheckbox.state = Settings.shared.showPredictiveCandidates ? .on : .off
-        showPredictiveCandidatesCheckbox.target = self
-        showPredictiveCandidatesCheckbox.action = #selector(showPredictiveCandidatesChanged(_:))
-        addSubview(showPredictiveCandidatesCheckbox)
-
-        notifyOnSecureInputCheckbox.translatesAutoresizingMaskIntoConstraints = false
-        notifyOnSecureInputCheckbox.state = Settings.shared.notifyOnSecureInput ? .on : .off
-        notifyOnSecureInputCheckbox.target = self
-        notifyOnSecureInputCheckbox.action = #selector(notifyOnSecureInputChanged(_:))
-        addSubview(notifyOnSecureInputCheckbox)
+        setupCheckbox(showPredictiveCandidatesCheckbox, isOn: Settings.shared.showPredictiveCandidates, action: #selector(showPredictiveCandidatesChanged(_:)))
+        setupCheckbox(correctTyposCheckbox, isOn: Settings.shared.correctTypos, action: #selector(correctTyposChanged(_:)))
+        setupCheckbox(notifyOnSecureInputCheckbox, isOn: Settings.shared.notifyOnSecureInput, action: #selector(notifyOnSecureInputChanged(_:)))
 
         NSLayoutConstraint.activate([
             punctuationLabel.topAnchor.constraint(equalTo: topAnchor, constant: 20),
@@ -86,8 +83,14 @@ class GeneralSettingsView: NSView {
             showPredictiveCandidatesCheckbox.trailingAnchor.constraint(
                 lessThanOrEqualTo: trailingAnchor, constant: -20),
 
-            notifyOnSecureInputCheckbox.topAnchor.constraint(
+            correctTyposCheckbox.topAnchor.constraint(
                 equalTo: showPredictiveCandidatesCheckbox.bottomAnchor, constant: 8),
+            correctTyposCheckbox.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
+            correctTyposCheckbox.trailingAnchor.constraint(
+                lessThanOrEqualTo: trailingAnchor, constant: -20),
+
+            notifyOnSecureInputCheckbox.topAnchor.constraint(
+                equalTo: correctTyposCheckbox.bottomAnchor, constant: 8),
             notifyOnSecureInputCheckbox.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
             notifyOnSecureInputCheckbox.trailingAnchor.constraint(
                 lessThanOrEqualTo: trailingAnchor, constant: -20)
@@ -95,6 +98,14 @@ class GeneralSettingsView: NSView {
 
         let lastModelView = setupModelInfoViews(below: notifyOnSecureInputCheckbox)
         setupDictViews(below: lastModelView)
+    }
+
+    private func setupCheckbox(_ checkbox: NSButton, isOn: Bool, action: Selector) {
+        checkbox.translatesAutoresizingMaskIntoConstraints = false
+        checkbox.state = isOn ? .on : .off
+        checkbox.target = self
+        checkbox.action = action
+        addSubview(checkbox)
     }
 
     @discardableResult
@@ -165,6 +176,10 @@ extension GeneralSettingsView {
 
     @objc private func showPredictiveCandidatesChanged(_ sender: NSButton) {
         Settings.shared.showPredictiveCandidates = sender.state == .on
+    }
+
+    @objc private func correctTyposChanged(_ sender: NSButton) {
+        Settings.shared.correctTypos = sender.state == .on
     }
 
     @objc private func notifyOnSecureInputChanged(_ sender: NSButton) {

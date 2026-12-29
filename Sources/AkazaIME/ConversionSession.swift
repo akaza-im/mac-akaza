@@ -6,6 +6,13 @@ enum InputState {
     case converting(ConversionSession)
 }
 
+struct AppliedCorrection: Equatable {
+    /// 打ったとおりの読み
+    let typedHiragana: String
+    /// 直したローマ字
+    let romaji: String
+}
+
 struct ConversionSession {
     let originalHiragana: String
     let clauses: [[ConvertCandidate]]
@@ -13,12 +20,29 @@ struct ConversionSession {
     var selectedCandidateIndices: [Int]
     /// 文節の長さを変えて変換したときの区切り。変えていなければ nil
     let forceRanges: [[Int]]?
+    /// 打ち間違いを直して変換していれば、直す前と後の入力。このとき originalHiragana は直した後の読み
+    let correction: AppliedCorrection?
 
-    init(originalHiragana: String, clauses: [[ConvertCandidate]], forceRanges: [[Int]]? = nil) {
+    init(
+        originalHiragana: String, clauses: [[ConvertCandidate]], forceRanges: [[Int]]? = nil,
+        correction: AppliedCorrection? = nil
+    ) {
         self.originalHiragana = originalHiragana
         self.clauses = clauses
         self.forceRanges = forceRanges
+        self.correction = correction
         self.selectedCandidateIndices = Array(repeating: 0, count: clauses.count)
+    }
+
+    /// 打ったとおりの読み typedHiragana から求めた path で、変換を始める。
+    init(typedHiragana: String, path: KBestPath) {
+        self.init(
+            originalHiragana: path.correction?.yomi ?? typedHiragana,
+            clauses: path.segments,
+            correction: path.correction.map {
+                AppliedCorrection(typedHiragana: typedHiragana, romaji: $0.romaji)
+            }
+        )
     }
 
     var selectedCandidates: [(surface: String, yomi: String)] {
@@ -98,7 +122,8 @@ struct ConversionSession {
         guard let clauses = samePath ?? paths.first, !clauses.isEmpty else { return nil }
 
         var session = ConversionSession(
-            originalHiragana: originalHiragana, clauses: clauses, forceRanges: forceRanges
+            originalHiragana: originalHiragana, clauses: clauses, forceRanges: forceRanges,
+            correction: correction
         )
         guard samePath != nil else { return session }
         session.focusedClauseIndex = focusedClauseIndex

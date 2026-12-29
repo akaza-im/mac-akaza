@@ -33,6 +33,19 @@ pub struct ConvertKBestParams {
     /// 直前に確定した語（古い順）。省略すると文頭から始まるものとして扱う
     #[serde(default)]
     pub context: Vec<WordParam>,
+    /// 打ったローマ字。指定すると、打ち間違いを直した変換結果も返す
+    #[serde(default)]
+    pub typed: Option<TypedRomaji>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TypedRomaji {
+    pub romaji: String,
+    /// ローマ字テーブルの JSON ファイルのパス
+    pub table: String,
+    /// 句読点を「，．」にしているか
+    #[serde(default)]
+    pub comma_period: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -159,6 +172,7 @@ mod tests {
 
         let params: ConvertKBestParams = serde_json::from_str(r#"{"yomi":"きる","k":5}"#).unwrap();
         assert!(params.context.is_empty());
+        assert!(params.typed.is_none());
 
         let params: LearnParams = serde_json::from_str(r#"{"candidates":[]}"#).unwrap();
         assert!(params.context.is_empty());

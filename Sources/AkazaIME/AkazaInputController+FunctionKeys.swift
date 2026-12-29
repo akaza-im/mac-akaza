@@ -25,16 +25,18 @@ extension AkazaInputController {
             hiragana = fkState.originalHiragana
             romaji = fkState.originalRawRomajiInput
         } else {
-            romaji = rawRomajiInput
             switch inputState {
             case .composing:
                 var text = composedHiragana
                 if let flushed = romajiConverter.flush() { text += flushed }
                 hiragana = text
+                romaji = rawRomajiInput
             case .suggesting(let session):
                 hiragana = session.originalHiragana
+                romaji = rawRomajiInput
             case .converting(let session):
                 hiragana = session.originalHiragana
+                romaji = session.correction?.romaji ?? rawRomajiInput
             }
         }
 

@@ -27,6 +27,14 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(settings.showPredictiveCandidates)
     }
 
+    func testCorrectTyposDefaultsToTrueAndPersistsFalse() {
+        let settings = Settings(defaults: defaults)
+        XCTAssertTrue(settings.correctTypos)
+
+        settings.correctTypos = false
+        XCTAssertFalse(Settings(defaults: defaults).correctTypos)
+    }
+
     func testNotifyOnSecureInputDefaultsToFalse() {
         let settings = Settings(defaults: defaults)
 

@@ -51,6 +51,8 @@ class AkazaInputController: IMKInputController {
 
     var pendingSuggestRequestID: Int?
     var latestSuggestYomi: String?
+    /// 打ち間違いの補正を取り消した読み。続けて変換しても、打ったとおりに変換する
+    var uncorrectedYomi: String?
     /// 変換の準備ができたら行う処理。準備中に最後に求められた変換かサジェストだけを覚える。
     var actionWhenServerReady: (() -> Void)?
 
@@ -172,15 +174,21 @@ class AkazaInputController: IMKInputController {
         return true
     }
 
+    /// akaza-server の convert が比べる数 (CONVERT_K) と同じにして、先頭の結果をそろえる。
+    static let convertMaxPaths = 10
+
     func startConversion(yomi text: String, client: any IMKTextInput) {
-        akazaClient.convertAsync(yomi: text, context: leftContext) { [weak self] result in
+        akazaClient.convertKBestAsync(
+            yomi: text, maxPaths: Self.convertMaxPaths, context: leftContext,
+            typed: typedRomaji(rawRomajiInput, yomi: text)
+        ) { [weak self] paths in
             guard let self = self else { return }
             // 変換待ち中に別のキーが押されて状態が変わった場合は無視
             guard case .composing = self.inputState else { return }
             guard self.composedHiragana == text else { return }
-            guard let result = result, !result.isEmpty else { return }
+            guard let path = paths?.first, !path.segments.isEmpty else { return }
 
-            let session = ConversionSession(originalHiragana: text, clauses: result)
+            let session = ConversionSession(typedHiragana: text, path: path)
             self.inputState = .converting(session)
             self.composedHiragana = ""
             self.updateConvertingMarkedText(client: client)
@@ -251,6 +259,10 @@ class AkazaInputController: IMKInputController {
             guard let scalar = char.unicodeScalars.first?.value else { continue }
             if scalar == 0x08 { return handleBackspaceInComposing(client: client) }
             if scalar < 0x20 || scalar == 0x7F || (0xF700...0xF8FF).contains(scalar) { return true }
+            if !hasPreedit {
+                // 直前の入力のローマ字が残っていると、読みと対応しなくなる
+                rawRomajiInput = ""
+            }
             saveInputSnapshot()
             rawRomajiInput.append(char)
             processCharacter(char, scalar: scalar)

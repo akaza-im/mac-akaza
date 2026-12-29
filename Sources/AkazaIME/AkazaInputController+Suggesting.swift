@@ -72,6 +72,9 @@ extension AkazaInputController {
 
     private func handleEscapeInSuggesting(client: any IMKTextInput) -> Bool {
         guard case .suggesting(let session) = inputState else { return false }
+        if session.paths.contains(where: { $0.correction != nil }) {
+            uncorrectedYomi = session.originalHiragana
+        }
         composedHiragana = session.originalHiragana
         inputState = .composing
         Self.candidateWindow.hide()
@@ -164,7 +167,8 @@ extension AkazaInputController {
         let requestID = akazaClient.convertKBestAsync(
             yomi: yomi,
             maxPaths: Settings.shared.suggestMaxPaths,
-            context: leftContext
+            context: leftContext,
+            typed: typedRomajiForSuggest(yomi: yomi)
         ) { [weak self] paths in
             guard let self = self else { return }
             guard case .composing = self.inputState else { return }

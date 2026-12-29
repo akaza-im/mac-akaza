@@ -8,6 +8,7 @@ use libakaza::dict::skk::write::write_skk_dict;
 use libakaza::engine::base::HenkanEngine;
 use libakaza::engine::bigram_word_viterbi_engine::BigramWordViterbiEngine;
 use libakaza::graph::candidate::Candidate;
+use libakaza::graph::graph_resolver::KBestPath;
 use libakaza::kana_kanji::base::KanaKanjiDict;
 use libakaza::left_context::LeftContext;
 use libakaza::lm::base::{SystemBigramLM, SystemUnigramLM};
@@ -18,6 +19,7 @@ use log::{error, info};
 use serde_json::Value;
 
 use crate::jsonrpc::*;
+use crate::typo::{Correction, TypoCorrector};
 
 // macOS enforces a disk-write rate limit (~24.86 KB/s over 86400s). Writing on every
 // learn call (each keypress confirmation) caused akaza-server to be killed after ~20h of use.
@@ -77,6 +79,7 @@ pub struct Handler<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> {
     bigram_lm: MarisaSystemBigramLM,
     learn_flusher: LearnFlusher,
     last_flush: Option<Instant>,
+    typo_corrector: TypoCorrector,
 }
 
 impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD> {
@@ -96,6 +99,7 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             bigram_lm,
             learn_flusher,
             last_flush: None,
+            typo_corrector: TypoCorrector::default(),
         }
     }
 
@@ -220,7 +224,7 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
         }
     }
 
-    fn handle_convert_k_best(&self, request: &Request) -> Response {
+    fn handle_convert_k_best(&mut self, request: &Request) -> Response {
         let params: ConvertKBestParams = match serde_json::from_value(request.params.clone()) {
             Ok(p) => p,
             Err(e) => {
@@ -232,21 +236,21 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             }
         };
 
-        match self.engine.convert_k_best_with_context(
-            &params.yomi,
-            None,
-            params.k,
-            &to_left_context(&params.context),
-        ) {
+        let context = to_left_context(&params.context);
+        match self
+            .engine
+            .convert_k_best_with_context(&params.yomi, None, params.k, &context)
+        {
             Ok(paths) => {
-                let result: Vec<Value> = paths
+                let corrected = self.convert_corrected(&params, &paths, &context);
+                let result: Vec<Value> = corrected
                     .iter()
-                    .map(|path| {
-                        serde_json::json!({
-                            "segments": Self::clauses_to_json(&path.segments),
-                            "cost": path.cost,
-                        })
+                    .map(|(correction, path)| {
+                        let mut json = Self::path_to_json(path);
+                        json["correction"] = serde_json::json!(correction);
+                        json
                     })
+                    .chain(paths.iter().map(Self::path_to_json))
                     .collect();
                 Response::success(request.id.clone(), Value::Array(result))
             }
@@ -259,6 +263,35 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                 )
             }
         }
+    }
+
+    /// 打ち間違いを直した読みの変換結果。直すところがなければ `None` を返す。
+    fn convert_corrected(
+        &mut self,
+        params: &ConvertKBestParams,
+        paths: &[KBestPath],
+        context: &LeftContext,
+    ) -> Option<(Correction, KBestPath)> {
+        let typed = params.typed.as_ref()?;
+        let cost = paths.first()?.rerank_cost;
+        let correction =
+            self.typo_corrector
+                .correct(&self.engine, typed, &params.yomi, cost, context)?;
+        let path = self
+            .engine
+            .convert_k_best_with_context(&correction.yomi, None, params.k, context)
+            .inspect_err(|e| error!("convert_corrected failed: {}", e))
+            .ok()?
+            .into_iter()
+            .next()?;
+        Some((correction, path))
+    }
+
+    fn path_to_json(path: &KBestPath) -> Value {
+        serde_json::json!({
+            "segments": Self::clauses_to_json(&path.segments),
+            "cost": path.cost,
+        })
     }
 
     fn handle_learn(&mut self, request: &Request) -> Response {
