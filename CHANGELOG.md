@@ -1,5 +1,11 @@
 # Changelog
 
+## [v2026.1229.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1226.2...v2026.1229.0) - 2026-12-29
+
+- akaza を v2026.1229.0 に更新する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/158
+- サジェスト中に、かなになる前の文字が消えないようにする by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/160
+- ローマ字の打ち間違いを直して変換する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/159
+
 ## [v2026.1226.2](https://github.com/akaza-im/mac-akaza/compare/v2026.1226.1...v2026.1226.2) - 2026-12-26
 
 - 変換中に Control+delete で、選んでいる単語の学習内容を忘れる by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/154
