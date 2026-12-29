@@ -141,7 +141,7 @@ class AkazaInputController: IMKInputController {
         }
     }
 
-    private func handleSpaceInComposing(client: any IMKTextInput) -> Bool {
+    func handleSpaceInComposing(client: any IMKTextInput) -> Bool {
         guard hasPreedit else { return false }
 
         var text = composedHiragana
