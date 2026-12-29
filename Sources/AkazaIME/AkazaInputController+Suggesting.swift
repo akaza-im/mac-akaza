@@ -57,6 +57,12 @@ extension AkazaInputController {
 
     private func handleSpaceInSuggesting(client: any IMKTextInput) -> Bool {
         guard case .suggesting(let session) = inputState else { return false }
+        if session.selectedPathIndex == 0, !romajiConverter.pendingRomaji.isEmpty {
+            // 「かんj」のように、サジェストの読みに入っていない文字が残っているので、それも含めて変換する
+            composedHiragana = session.originalHiragana
+            inputState = .composing
+            return handleSpaceInComposing(client: client)
+        }
         let conversionSession = session.toConversionSession()
         inputState = .converting(conversionSession)
         composedHiragana = ""
@@ -99,7 +105,7 @@ extension AkazaInputController {
 
     func commitSuggestingText(client: any IMKTextInput) {
         guard case .suggesting(let session) = inputState else { return }
-        let text = session.originalHiragana
+        let text = session.originalHiragana + (romajiConverter.flush() ?? "")
         commitText(text, client: client)
         rememberCommitted(text)
         resetToComposing()
