@@ -58,13 +58,10 @@ extension AkazaInputController {
         } else {
             // サジェストで選んだ区切りも残せるように、複数の区切りから同じものを探す
             _ = akazaClient.convertKBestAsync(
-                yomi: yomi, maxPaths: Self.reconvertMaxPaths, context: leftContext
+                yomi: yomi, maxPaths: Self.convertMaxPaths, context: leftContext
             ) { paths in
                 apply(paths?.map(\.segments) ?? [])
             }
         }
     }
-
-    /// akaza-server の convert が比べる数 (CONVERT_K) と同じにして、先頭の結果をそろえる。
-    private static let reconvertMaxPaths = 10
 }

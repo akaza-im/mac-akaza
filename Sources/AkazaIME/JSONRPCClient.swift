@@ -11,6 +11,21 @@ typealias ConvertResult = [[ConvertCandidate]]
 struct KBestPath: Decodable {
     let segments: [[ConvertCandidate]]
     let cost: Float
+    /// 打ち間違いを直して変換した結果なら、直した入力。打ったとおりに変換した結果なら nil
+    var correction: TypoCorrection?
+}
+
+struct TypoCorrection: Decodable, Equatable {
+    let romaji: String
+    let yomi: String
+}
+
+/// 打ち間違いを直すために、読みと一緒に akaza-server に渡す入力
+struct TypedRomaji {
+    let romaji: String
+    /// ローマ字テーブルの JSON ファイルのパス
+    let tablePath: String
+    let commaPeriod: Bool
 }
 
 struct UserDictEntry: Decodable {
@@ -176,10 +191,18 @@ class JSONRPCClient {
         }
     }
 
+    /// typed を渡すと、打ち間違いを直せたときに、直した変換結果を先頭に加えて返す。
+    @discardableResult
     func convertKBestAsync(
-        yomi: String, maxPaths: Int, context: LeftContext, completion: @escaping ([KBestPath]?) -> Void
+        yomi: String, maxPaths: Int, context: LeftContext, typed: TypedRomaji? = nil,
+        completion: @escaping ([KBestPath]?) -> Void
     ) -> Int {
-        let params: [String: Any] = ["yomi": yomi, "k": maxPaths, "context": Self.wordParams(context.words)]
+        var params: [String: Any] = ["yomi": yomi, "k": maxPaths, "context": Self.wordParams(context.words)]
+        if let typed = typed {
+            params["typed"] = [
+                "romaji": typed.romaji, "table": typed.tablePath, "comma_period": typed.commaPeriod
+            ] as [String: Any]
+        }
         return sendRequest(method: "convert_k_best", params: params) { data in
             guard let data = data else {
                 DispatchQueue.main.async { completion(nil) }

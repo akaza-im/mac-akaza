@@ -12,6 +12,7 @@ class Settings {
 
     private enum DefaultsName {
         static let showPredictiveCandidates = "showPredictiveCandidates"
+        static let correctTypos = "correctTypos"
         static let notifyOnSecureInput = "notifyOnSecureInput"
     }
 
@@ -19,6 +20,7 @@ class Settings {
         self.defaults = defaults
         defaults.register(defaults: [
             DefaultsName.showPredictiveCandidates: true,
+            DefaultsName.correctTypos: true,
             DefaultsName.notifyOnSecureInput: false
         ])
     }
@@ -36,6 +38,12 @@ class Settings {
     var showPredictiveCandidates: Bool {
         get { defaults.bool(forKey: DefaultsName.showPredictiveCandidates) }
         set { defaults.set(newValue, forKey: DefaultsName.showPredictiveCandidates) }
+    }
+
+    /// ローマ字の打ち間違いを直して変換するか
+    var correctTypos: Bool {
+        get { defaults.bool(forKey: DefaultsName.correctTypos) }
+        set { defaults.set(newValue, forKey: DefaultsName.correctTypos) }
     }
 
     // Secure Input wedge (他プロセスが Secure Event Input を握って日本語入力が死ぬ) の

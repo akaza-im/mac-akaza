@@ -100,6 +100,9 @@ extension AkazaInputController {
 
     private func handleEscapeInConverting(client: any IMKTextInput) -> Bool {
         guard case .converting(let session) = inputState else { return false }
+        if let correction = session.correction {
+            return revertCorrection(correction, client: client)
+        }
         composedHiragana = session.originalHiragana
         inputState = .composing
         Self.candidateWindow.hide()
@@ -109,6 +112,10 @@ extension AkazaInputController {
 
     private func handleBackspaceInConverting(client: any IMKTextInput) -> Bool {
         guard case .converting(let session) = inputState else { return false }
+        if let correction = session.correction {
+            // 直したのを取り消すだけにして、文字は消さない
+            return revertCorrection(correction, client: client)
+        }
         composedHiragana = session.originalHiragana
         inputState = .composing
         inputHistory.removeAll()
@@ -141,7 +148,9 @@ extension AkazaInputController {
                   current.originalHiragana == originalHiragana else { return }
             guard let result = result, !result.isEmpty else { return }
 
-            var newSession = ConversionSession(originalHiragana: yomi, clauses: result, forceRanges: forceRanges)
+            var newSession = ConversionSession(
+                originalHiragana: yomi, clauses: result, forceRanges: forceRanges, correction: session.correction
+            )
             newSession.focusedClauseIndex = min(focusedIndex, newSession.clauses.count - 1)
             self.inputState = .converting(newSession)
             self.updateConvertingMarkedText(client: client)
@@ -163,7 +172,9 @@ extension AkazaInputController {
                   current.originalHiragana == originalHiragana else { return }
             guard let result = result, !result.isEmpty else { return }
 
-            var newSession = ConversionSession(originalHiragana: yomi, clauses: result, forceRanges: forceRanges)
+            var newSession = ConversionSession(
+                originalHiragana: yomi, clauses: result, forceRanges: forceRanges, correction: session.correction
+            )
             newSession.focusedClauseIndex = min(focusedIndex, newSession.clauses.count - 1)
             self.inputState = .converting(newSession)
             self.updateConvertingMarkedText(client: client)

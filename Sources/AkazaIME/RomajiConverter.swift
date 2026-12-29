@@ -66,13 +66,15 @@ class RomajiConverter {
     }
 
     private func loadFile(tableName: String) -> Data? {
-        if let resourcePath = Bundle.main.resourcePath {
-            let path = (resourcePath as NSString).appendingPathComponent("romkan/\(tableName).json")
-            if FileManager.default.fileExists(atPath: path) {
-                return FileManager.default.contents(atPath: path)
-            }
-        }
-        return nil
+        guard let path = Self.tablePath(tableName) else { return nil }
+        return FileManager.default.contents(atPath: path)
+    }
+
+    /// ローマ字テーブルのファイルのパス。ファイルがなければ nil
+    static func tablePath(_ tableName: String) -> String? {
+        guard let resourcePath = Bundle.main.resourcePath else { return nil }
+        let path = (resourcePath as NSString).appendingPathComponent("romkan/\(tableName).json")
+        return FileManager.default.fileExists(atPath: path) ? path : nil
     }
 
     private func buildPrefixes() {

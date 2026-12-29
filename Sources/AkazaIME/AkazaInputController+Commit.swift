@@ -60,6 +60,7 @@ extension AkazaInputController {
     func resetToComposing() {
         cancelPendingSuggest()
         actionWhenServerReady = nil
+        uncorrectedYomi = nil
         functionKeyState = nil
         alternativeSelectionState = nil
         inputState = .composing
