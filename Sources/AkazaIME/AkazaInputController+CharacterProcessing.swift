@@ -3,10 +3,13 @@ import Cocoa
 // MARK: - Character processing helpers
 
 extension AkazaInputController {
-    func processCharacter(_ char: Character, scalar: UInt32) {
+    func processCharacter(_ char: Character, scalar: UInt32, isKeypad: Bool) {
         if scalar >= 0x41 && scalar <= 0x5A {
             // 大文字 ASCII: 直接入力モードへ移行
             enterDirectInputMode(char)
+        } else if isKeypad {
+            // テンキーの「/」や「.」は、「・」や「。」にせずそのまま入力する
+            composedHiragana += (romajiConverter.flush() ?? "") + String(char)
         } else if isDirectInputMode && scalar >= 0x21 && scalar <= 0x7E {
             // 直接入力モード中の printable ASCII: ローマ字変換せず preedit に積む
             composedHiragana += String(char)

@@ -246,7 +246,7 @@ mod tests {
             let table = typed("", table).table;
             corrector.romkan(&table, false).unwrap().to_hiragana("/")
         };
-        assert_eq!(kana(&mut corrector, "atok"), "・");
-        assert_eq!(kana(&mut corrector, "default"), "/");
+        assert_eq!(kana(&mut corrector, "default"), "・");
+        assert_eq!(kana(&mut corrector, "kana"), "め");
     }
 }

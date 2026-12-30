@@ -35,6 +35,14 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(Settings(defaults: defaults).correctTypos)
     }
 
+    func testSymbolStyleDefaultsToJapaneseAndPersists() {
+        let settings = Settings(defaults: defaults)
+        XCTAssertEqual(settings.symbolStyle, .japanese)
+
+        settings.symbolStyle = .western
+        XCTAssertEqual(Settings(defaults: defaults).symbolStyle, .western)
+    }
+
     func testNotifyOnSecureInputDefaultsToFalse() {
         let settings = Settings(defaults: defaults)
 

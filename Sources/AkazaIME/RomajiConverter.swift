@@ -30,6 +30,10 @@ class RomajiConverter {
             return
         }
         mapping = resolved
+        // かな入力の「/」（め）のように、記号以外に使うキーは変えない
+        for (key, symbol) in Settings.shared.symbolStyle.overrides where ["「", "」", "・"].contains(resolved[key]) {
+            mapping[key] = symbol
+        }
         buildPrefixes()
         NSLog("AkazaIME: Loaded \(mapping.count) romaji mappings from \(tableName)")
     }
