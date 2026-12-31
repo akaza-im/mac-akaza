@@ -25,6 +25,24 @@ macOS 用日本語 IME。Swift (InputMethodKit) フロントエンド + Rust (ak
 - Rust コードは `cargo fmt` / `cargo clippy` に従う
 - InputMethodKit の API では preedit のことを MarkedText と呼ぶ
 
+## PR のラベル
+
+リリースノートは、PR のラベルで分類される（`.github/release.yml`）。PR を作ったら、次のどれか 1 つを必ず付けること。ラベルがない PR は「その他」に載る。
+
+| ラベル | 付ける PR |
+|---|---|
+| `enhancement` | 使う人から見て、できることが増える・使い勝手が変わる |
+| `bug` | 不具合を直す |
+| `accuracy` | 変換結果をよくする（akaza とモデルの更新を含む） |
+| `performance` | 速度やメモリ使用量を改善する |
+| `documentation` | ドキュメント、調査や実験の記録だけを変える |
+| `internal` | 使う人には影響しない（CI、テスト、リファクタリング、開発用ツール、開発のルール） |
+| `dependencies` | akaza 以外の依存関係を更新する（Dependabot の PR には自動で付く） |
+
+迷ったら、使う人にとって一番大きい変化で選ぶ。複数付けた場合は、`.github/release.yml` で先に書いてある分類に載る。
+
+外部の人はラベルを付けられないので、外部の人の PR にはマージする人が付ける。
+
 ## ディレクトリ構成
 
 ```
@@ -143,6 +161,8 @@ akaza-default-model は **akaza 本体リポジトリ (akaza-im/akaza) にモノ
    ```sh
    cargo build --release
    ```
+
+5. PR を作り、`accuracy` ラベルを付ける
 
 ## 誤変換の調査手順
 
