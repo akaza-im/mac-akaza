@@ -590,6 +590,7 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             .map(|clause| {
                 clause
                     .iter()
+                    .chain(&same_key_symbols(clause))
                     .map(|c| CandidateResult {
                         surface: c.surface.clone(),
                         yomi: c.yomi.clone(),
@@ -600,6 +601,20 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             .collect();
         serde_json::to_value(result).unwrap()
     }
+}
+
+/// 記号だけの文節に足す候補。同じキーで入力する記号のうち、まだ候補にないものを返す。
+fn same_key_symbols(clause: &[Candidate]) -> Vec<Candidate> {
+    let Some(first) = clause.first() else {
+        return vec![];
+    };
+    ["・/／", "「[［", "」]］"]
+        .iter()
+        .filter(|symbols| first.yomi.chars().count() == 1 && symbols.contains(&first.yomi))
+        .flat_map(|symbols| symbols.chars().map(String::from))
+        .filter(|symbol| clause.iter().all(|c| c.surface != *symbol))
+        .map(|symbol| Candidate::new(&first.yomi, &symbol, first.cost))
+        .collect()
 }
 
 /// 単語について学習した内容を忘れる。学習した内容がなければ `false` を返す。
@@ -636,6 +651,18 @@ mod tests {
     use libakaza::graph::word_node::WordNode;
 
     use super::*;
+
+    #[test]
+    fn adds_symbols_on_same_key() {
+        let added = |yomi: &str| -> String {
+            let symbols = same_key_symbols(&[Candidate::new(yomi, yomi, 0.0)]);
+            symbols.into_iter().map(|c| c.surface).collect()
+        };
+        assert_eq!(added("・"), "/／");
+        assert_eq!(added("/"), "・／");
+        assert_eq!(added("「"), "[［");
+        assert_eq!(added("てん"), "");
+    }
 
     fn word(surface: &str, yomi: &str) -> WordParam {
         WordParam {

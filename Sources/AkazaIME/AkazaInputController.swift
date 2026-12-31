@@ -265,7 +265,7 @@ class AkazaInputController: IMKInputController {
             }
             saveInputSnapshot()
             rawRomajiInput.append(char)
-            processCharacter(char, scalar: scalar)
+            processCharacter(char, scalar: scalar, isKeypad: event.modifierFlags.contains(.numericPad))
         }
         updateComposingMarkedText(client: client)
         scheduleSuggest(client: client)

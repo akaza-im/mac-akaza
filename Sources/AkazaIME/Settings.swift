@@ -5,6 +5,24 @@ enum PunctuationStyle: Int {
     case commaPeriod = 1 // ，．
 }
 
+/// 「[」「]」「/」キーで入力する文字。libakaza の SymbolStyle と同じ組み合わせ
+enum SymbolStyle: Int {
+    case japanese = 0                    // 「」・
+    case western = 1                     // []/
+    case japaneseBracketWesternSlash = 2 // 「」/
+    case westernBracketJapaneseSlash = 3 // []・
+
+    /// ローマ字テーブルの標準の割り当てから変えるキー
+    var overrides: [String: String] {
+        switch self {
+        case .japanese: return [:]
+        case .western: return ["[": "[", "]": "]", "/": "/"]
+        case .japaneseBracketWesternSlash: return ["/": "/"]
+        case .westernBracketJapaneseSlash: return ["[": "[", "]": "]"]
+        }
+    }
+}
+
 class Settings {
     static let shared = Settings()
 
@@ -28,6 +46,11 @@ class Settings {
     var punctuationStyle: PunctuationStyle {
         get { PunctuationStyle(rawValue: defaults.integer(forKey: "punctuationStyle")) ?? .kutouten }
         set { defaults.set(newValue.rawValue, forKey: "punctuationStyle") }
+    }
+
+    var symbolStyle: SymbolStyle {
+        get { SymbolStyle(rawValue: defaults.integer(forKey: "symbolStyle")) ?? .japanese }
+        set { defaults.set(newValue.rawValue, forKey: "symbolStyle") }
     }
 
     var additionalDictPaths: [String] {
