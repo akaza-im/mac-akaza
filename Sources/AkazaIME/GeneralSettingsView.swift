@@ -55,17 +55,7 @@ class GeneralSettingsView: NSView {
         punctuationPopUp.action = #selector(punctuationStyleChanged(_:))
         addSubview(punctuationPopUp)
 
-        let symbolLabel = NSTextField(labelWithString: "記号スタイル:")
-        symbolLabel.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(symbolLabel)
-
-        symbolPopUp.translatesAutoresizingMaskIntoConstraints = false
-        symbolPopUp.addItems(withTitles: ["「」・（標準）", "[]/", "「」/", "[]・"])
-        symbolPopUp.selectItem(at: Settings.shared.symbolStyle.rawValue)
-        symbolPopUp.target = self
-        symbolPopUp.action = #selector(symbolStyleChanged(_:))
-        addSubview(symbolPopUp)
-
+        let symbolLabel = setupSymbolControls(below: punctuationLabel)
         let romkanLabel = setupRomkanControls()
 
         setupCheckbox(showPredictiveCandidatesCheckbox, isOn: Settings.shared.showPredictiveCandidates, action: #selector(showPredictiveCandidatesChanged(_:)))
@@ -80,14 +70,6 @@ class GeneralSettingsView: NSView {
             punctuationPopUp.centerYAnchor.constraint(equalTo: punctuationLabel.centerYAnchor),
             punctuationPopUp.leadingAnchor.constraint(equalTo: punctuationLabel.trailingAnchor, constant: 8),
             punctuationPopUp.widthAnchor.constraint(greaterThanOrEqualToConstant: 200),
-
-            symbolLabel.topAnchor.constraint(equalTo: punctuationLabel.bottomAnchor, constant: 12),
-            symbolLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
-            symbolLabel.widthAnchor.constraint(equalToConstant: 90),
-
-            symbolPopUp.centerYAnchor.constraint(equalTo: symbolLabel.centerYAnchor),
-            symbolPopUp.leadingAnchor.constraint(equalTo: symbolLabel.trailingAnchor, constant: 8),
-            symbolPopUp.widthAnchor.constraint(greaterThanOrEqualToConstant: 200),
 
             romkanLabel.topAnchor.constraint(equalTo: symbolLabel.bottomAnchor, constant: 12),
             romkanLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
@@ -118,6 +100,31 @@ class GeneralSettingsView: NSView {
 
         let lastModelView = setupModelInfoViews(below: notifyOnSecureInputCheckbox)
         setupDictViews(below: lastModelView)
+    }
+
+    private func setupSymbolControls(below aboveView: NSView) -> NSTextField {
+        let symbolLabel = NSTextField(labelWithString: "記号スタイル:")
+        symbolLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(symbolLabel)
+
+        symbolPopUp.translatesAutoresizingMaskIntoConstraints = false
+        symbolPopUp.addItems(withTitles: ["「」・（標準）", "[]/", "「」/", "[]・"])
+        symbolPopUp.selectItem(at: Settings.shared.symbolStyle.rawValue)
+        symbolPopUp.target = self
+        symbolPopUp.action = #selector(symbolStyleChanged(_:))
+        addSubview(symbolPopUp)
+
+        NSLayoutConstraint.activate([
+            symbolLabel.topAnchor.constraint(equalTo: aboveView.bottomAnchor, constant: 12),
+            symbolLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
+            symbolLabel.widthAnchor.constraint(equalToConstant: 90),
+
+            symbolPopUp.centerYAnchor.constraint(equalTo: symbolLabel.centerYAnchor),
+            symbolPopUp.leadingAnchor.constraint(equalTo: symbolLabel.trailingAnchor, constant: 8),
+            symbolPopUp.widthAnchor.constraint(greaterThanOrEqualToConstant: 200)
+        ])
+
+        return symbolLabel
     }
 
     private func setupCheckbox(_ checkbox: NSButton, isOn: Bool, action: Selector) {
