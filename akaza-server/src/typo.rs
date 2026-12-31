@@ -22,11 +22,25 @@ pub struct Correction {
     pub yomi: String,
 }
 
+/// 記号スタイルやテンキーによって、ローマ字テーブルの割り当てを使わずにそのまま入ることがある記号。
+///
+/// テンキーの「-」は含めない。libakaza が「-」を長音のキーとみなし、電話番号などの「-」を消すため。
+const SYMBOL_KEYS: [char; 5] = ['/', '[', ']', '.', ','];
+
+/// 読み込んだローマ字テーブルを使い回せるかどうかを決める設定
+#[derive(PartialEq)]
+struct RomkanKey {
+    table: String,
+    comma_period: bool,
+    /// かなや全角の記号にせず、そのまま入力する記号
+    raw_symbols: Vec<char>,
+}
+
 /// 打ち間違いを直す。読み込んだローマ字テーブルは、別のテーブルが指定されるまで使い回す。
 #[derive(Default)]
 pub struct TypoCorrector {
     /// 読み込めなかったテーブルは `None` にして、何度も読み直さない
-    romkan: Option<(String, bool, Option<RomKanConverter>)>,
+    romkan: Option<(RomkanKey, Option<RomKanConverter>)>,
 }
 
 impl TypoCorrector {
@@ -39,7 +53,11 @@ impl TypoCorrector {
         cost: f32,
         context: &LeftContext,
     ) -> Option<Correction> {
-        let romkan = self.romkan(&typed.table, typed.comma_period)?;
+        let romkan = self.romkan(RomkanKey {
+            table: typed.table.clone(),
+            comma_period: typed.comma_period,
+            raw_symbols: raw_symbols(&typed.romaji, yomi),
+        })?;
         // 途中を消したときなど、ローマ字と読みが対応していなければ、何を打ったのか分からない
         if romkan.to_hiragana(&typed.romaji) != yomi {
             return None;
@@ -52,16 +70,25 @@ impl TypoCorrector {
         })
     }
 
-    fn romkan(&mut self, table: &str, comma_period: bool) -> Option<&RomKanConverter> {
-        let is_loaded = matches!(&self.romkan, Some((t, c, _)) if t == table && *c == comma_period);
-        if !is_loaded {
-            let converter = load_romkan(Path::new(table), comma_period)
-                .inspect_err(|e| error!("Failed to load romkan table {}: {:#}", table, e))
+    fn romkan(&mut self, key: RomkanKey) -> Option<&RomKanConverter> {
+        if !matches!(&self.romkan, Some((loaded, _)) if *loaded == key) {
+            let converter = load_romkan(&key)
+                .inspect_err(|e| error!("Failed to load romkan table {}: {:#}", key.table, e))
                 .ok();
-            self.romkan = Some((table.to_string(), comma_period, converter));
+            self.romkan = Some((key, converter));
         }
-        self.romkan.as_ref()?.2.as_ref()
+        self.romkan.as_ref()?.1.as_ref()
     }
+}
+
+/// 打った記号のうち、読みにもそのまま入っているもの。
+///
+/// 同じ記号をテンキーと普通のキーの両方で打ったときは、読みと対応しなくなるので直さない。
+fn raw_symbols(romaji: &str, yomi: &str) -> Vec<char> {
+    SYMBOL_KEYS
+        .into_iter()
+        .filter(|&key| romaji.contains(key) && yomi.contains(key))
+        .collect()
 }
 
 #[derive(Deserialize)]
@@ -75,12 +102,15 @@ struct Table {
 ///
 /// `RomKanConverter` は継承元のテーブルを XDG のディレクトリから探すので、.app の中にあるテーブルは
 /// 見つけられない。継承を解決したテーブルを一時ファイルに書いて、それを読ませる。
-fn load_romkan(path: &Path, comma_period: bool) -> Result<RomKanConverter> {
-    let mut mapping = resolve_mapping(path)?;
-    if comma_period {
+fn load_romkan(key: &RomkanKey) -> Result<RomKanConverter> {
+    let mut mapping = resolve_mapping(Path::new(&key.table))?;
+    if key.comma_period {
         for kana in mapping.values_mut() {
             *kana = kana.replace('。', "．").replace('、', "，");
         }
+    }
+    for symbol in &key.raw_symbols {
+        mapping.insert(symbol.to_string(), symbol.to_string());
     }
     static COUNT: AtomicUsize = AtomicUsize::new(0);
     let resolved = std::env::temp_dir().join(format!(
@@ -219,6 +249,41 @@ mod tests {
     }
 
     #[test]
+    fn corrects_input_with_raw_symbols() {
+        // 記号スタイルが「[]/」のときの「[」「]」「/」や、テンキーの「.」
+        for (romaji, yomi, natural) in [
+            ("[arigtaou]", "[ありgたおう]", "[ありがとう]"),
+            ("arigtaou/", "ありgたおう/", "ありがとう/"),
+            ("3.5arigtaou", "3.5ありgたおう", "3.5ありがとう"),
+            // 標準の割り当ての記号と混ざっていてもよい
+            ("3.5[arigtaou]", "3.5「ありgたおう」", "3.5「ありがとう」"),
+        ] {
+            assert_eq!(
+                correct(natural, &typed(romaji, "default"), yomi).as_deref(),
+                Some(natural),
+                "{romaji}"
+            );
+        }
+        // 電話番号や番地の「-」を、打ち間違いとして消さない
+        for (yomi, natural) in [
+            ("03-1234-5678", "031234-5678"),
+            ("14-4", "144"),
+            ("2026-12-31", "202612-31"),
+        ] {
+            assert_eq!(correct(natural, &typed(yomi, "default"), yomi), None);
+        }
+        // 「.」がテンキーなら「.」、普通のキーなら「。」になる。どちらがどちらか分からない
+        assert_eq!(
+            correct(
+                "3.5ありがとう。",
+                &typed("3.5arigtaou.", "default"),
+                "3.5ありgたおう。"
+            ),
+            None
+        );
+    }
+
+    #[test]
     fn ignores_input_not_matching_yomi() {
         // 1 文字消したが、ローマ字には残っている
         assert_eq!(
@@ -243,8 +308,12 @@ mod tests {
     fn switches_tables() {
         let mut corrector = TypoCorrector::default();
         let kana = |corrector: &mut TypoCorrector, table: &str| {
-            let table = typed("", table).table;
-            corrector.romkan(&table, false).unwrap().to_hiragana("/")
+            let key = RomkanKey {
+                table: typed("", table).table,
+                comma_period: false,
+                raw_symbols: vec![],
+            };
+            corrector.romkan(key).unwrap().to_hiragana("/")
         };
         assert_eq!(kana(&mut corrector, "default"), "・");
         assert_eq!(kana(&mut corrector, "kana"), "め");
