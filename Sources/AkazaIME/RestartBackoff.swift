@@ -5,7 +5,7 @@ import Foundation
 /// 起動してすぐに落ちることが続く間は、待ち時間を 1, 2, 4, 8, 15 秒と延ばす。
 /// プロセスを起動できただけでは元に戻さない。辞書やモデルの読み込みで落ちることがあるため。
 struct RestartBackoff {
-    /// これより長く動いていたら、続けて落ちたとはみなさない
+    /// これ以上動いていたら、続けて落ちたとはみなさない
     static let stableUptime: TimeInterval = 60
     static let maxDelay: TimeInterval = 15
 
