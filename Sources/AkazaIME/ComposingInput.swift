@@ -48,19 +48,27 @@ struct ComposingInput: Equatable {
         return Result(kana: kana, isDirect: result.isDirect)
     }
 
-    /// `romaji` の末尾を消して、読みが `kana` になるようにしたものを返す。見つからなければ nil
+    /// 読みの最後の文字を消して `kana` にしたときの、残りのローマ字とその読みを返す。見つからなければ nil
+    ///
+    /// 「3.1」から「1」を消すと「3。」になるように、残りの読みが `kana` と違うこともある。
     mutating func rewind(
-        romaji: String, to kana: String, converter: RomajiConverter, commaPeriod: Bool
-    ) -> String? {
-        defer { converter.clear() }
-        for count in stride(from: romaji.count - 1, through: start, by: -1) {
-            let result = converter.compose(String(romaji.prefix(count)), input: self, commaPeriod: commaPeriod)
-            guard prefix + result.kana == kana, converter.pendingRomaji.isEmpty else { continue }
-            self.kana = kana
-            pendingRomaji = ""
-            return String(romaji.prefix(count))
+        romaji: String, to kana: String, erased: Character, converter: RomajiConverter, commaPeriod: Bool
+    ) -> (romaji: String, kana: String)? {
+        let lengths = stride(from: romaji.count - 1, through: start, by: -1)
+        func compose(_ length: Int) -> String {
+            let text = String(romaji.prefix(length))
+            return prefix + converter.compose(text, input: self, commaPeriod: commaPeriod).kana
         }
-        return nil
+        var length = lengths.first { compose($0) == kana && converter.pendingRomaji.isEmpty }
+        // 数字や単位のように打ったとおりに入ったものは、打った文字を 1 つ消す
+        if length == nil, romaji.count > start, romaji.last == erased { length = romaji.count - 1 }
+        guard let length else {
+            converter.clear()
+            return nil
+        }
+        self.kana = compose(length)
+        pendingRomaji = converter.pendingRomaji
+        return (String(romaji.prefix(length)), self.kana)
     }
 }
 

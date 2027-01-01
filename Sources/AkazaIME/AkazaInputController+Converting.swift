@@ -5,7 +5,7 @@ import InputMethodKit
 extension AkazaInputController {
     func handleConvertingState(event: NSEvent, keyCode: UInt16, client: any IMKTextInput) -> Bool {
         let isShiftPressed = event.modifierFlags.contains(.shift)
-        let isJustConverted = endJustConverted()
+        endJustConverted(ifSelectingWith: keyCode)
 
         switch keyCode {
         case 49: // Space
@@ -28,7 +28,7 @@ extension AkazaInputController {
         case 51: // Backspace
             return handleBackspaceInConverting(client: client)
         default:
-            return handleDefaultKeyInConverting(event: event, isJustConverted: isJustConverted, client: client)
+            return handleDefaultKeyInConverting(event: event, client: client)
         }
     }
 
@@ -43,18 +43,27 @@ extension AkazaInputController {
         }
     }
 
-    /// 変換した直後かどうかを返し、次のキーからは直後でないものとして扱う。
-    @discardableResult
-    func endJustConverted() -> Bool {
-        guard case .converting(var session) = inputState, session.isJustConverted else { return false }
-        session.isJustConverted = false
-        inputState = .converting(session)
-        return true
+    /// 候補や文節を選ぶキー: 0、Space、矢印
+    private static let selectionKeyCodes: Set<UInt16> = [29, 49, 123, 124, 125, 126]
+
+    private func endJustConverted(ifSelectingWith keyCode: UInt16) {
+        // ほかのキーは、何もしないか、変換結果を確定する
+        if Self.selectionKeyCodes.contains(keyCode) { endJustConverted() }
     }
 
-    private func handleDefaultKeyInConverting(
-        event: NSEvent, isJustConverted: Bool, client: any IMKTextInput
-    ) -> Bool {
+    /// 候補や文節を選ぶ操作をしたので、次の数字キーからは候補の番号として扱う。
+    func endJustConverted() {
+        guard case .converting(var session) = inputState else { return }
+        session.isJustConverted = false
+        inputState = .converting(session)
+    }
+
+    private var isJustConverted: Bool {
+        guard case .converting(let session) = inputState else { return false }
+        return session.isJustConverted
+    }
+
+    private func handleDefaultKeyInConverting(event: NSEvent, client: any IMKTextInput) -> Bool {
         // 変換した直後の数字は、「会議は」を変換して「3時」と続けて打てるように、確定してから入力する
         if !isJustConverted, let characters = event.characters, let char = characters.first,
            let number = Int(String(char)), (1...9).contains(number) {

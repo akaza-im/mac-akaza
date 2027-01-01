@@ -102,6 +102,24 @@ final class NumericInputTests: XCTestCase {
         XCTAssertEqual(preedit(controller), "すーぱーー")
     }
 
+    /// 読みの残りが打ち直したときと変わっても、消した文字はローマ字に残さない
+    func testBackspaceAfterCancelingConversionErasesLiterals() throws {
+        for (typed, rest, preeditAfterErase, next, yomi) in [
+            ("3.1", "3.", "3。", "2", "3.2"), ("12/3", "12/", "12・", "4", "12/4"), ("10kg", "10k", "10k", "m", "10km")
+        ] {
+            let controller = try makeController()
+            type(typed, controller)
+            press(" ", 49, controller)
+            press("\u{7F}", 51, controller)
+            XCTAssertEqual(controller.rawRomajiInput, rest)
+            XCTAssertEqual(preedit(controller), preeditAfterErase)
+            type(next, controller)
+            XCTAssertEqual(preedit(controller), yomi)
+            press("\u{F70D}", 109, controller) // F10
+            XCTAssertEqual(controller.functionKeyState?.displayText, rest + next)
+        }
+    }
+
     /// 変換をやめて「ん」に決まった「n」は、続けて母音を打っても「な」にしない
     func testFixedKanaIsKeptAfterCancelingConversion() throws {
         let controller = try makeController()
@@ -112,11 +130,15 @@ final class NumericInputTests: XCTestCase {
     }
 
     func testDigitRightAfterConversionIsInput() throws {
-        let client = MockTextInput()
-        let controller = try makeConvertingController()
-        press("3", 20, controller, client: client)
-        XCTAssertEqual(client.insertedTexts, ["会議は"])
-        XCTAssertEqual(preedit(controller), "3")
+        // Home (115) のように何もしないキーを挟んでも同じ
+        for ignoredKeyCodes in [[], [UInt16(115)]] {
+            let client = MockTextInput()
+            let controller = try makeConvertingController()
+            for keyCode in ignoredKeyCodes { press("\u{F729}", keyCode, controller, client: client) }
+            press("3", 20, controller, client: client)
+            XCTAssertEqual(client.insertedTexts, ["会議は"])
+            XCTAssertEqual(preedit(controller), "3")
+        }
     }
 
     func testDigitAfterNavigationSelectsCandidate() throws {

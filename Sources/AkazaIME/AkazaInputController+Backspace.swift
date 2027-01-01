@@ -32,11 +32,15 @@ extension AkazaInputController {
             return true
         }
         guard !composedHiragana.isEmpty else { return false }
-        composedHiragana.removeLast()
+        let erased = composedHiragana.removeLast()
         // 続けて打った文字を、消した文字に続くものとして読まないように、ローマ字も消す
-        rawRomajiInput = composingInput.rewind(
-            romaji: rawRomajiInput, to: composedHiragana, converter: romajiConverter, commaPeriod: usesCommaPeriod
-        ) ?? rawRomajiInput
+        if let rest = composingInput.rewind(
+            romaji: rawRomajiInput, to: composedHiragana, erased: erased,
+            converter: romajiConverter, commaPeriod: usesCommaPeriod
+        ) {
+            rawRomajiInput = rest.romaji
+            composedHiragana = rest.kana
+        }
         updateComposingMarkedText(client: client)
         scheduleSuggest(client: client)
         return true
