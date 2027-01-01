@@ -48,27 +48,45 @@ struct ComposingInput: Equatable {
         return Result(kana: kana, isDirect: result.isDirect)
     }
 
-    /// 読みの最後の文字を消して `kana` にしたときの、残りのローマ字とその読みを返す。見つからなければ nil
+    /// 入力の履歴がないときに、`romaji` と読みの末尾の 1 文字分を消す。まだかなになっていないローマ字は
+    /// `RomajiConverter.pendingRomaji` に残る。
     ///
-    /// 「3.1」から「1」を消すと「3。」になるように、残りの読みが `kana` と違うこともある。
-    mutating func rewind(
-        romaji: String, to kana: String, erased: Character, converter: RomajiConverter, commaPeriod: Bool
-    ) -> (romaji: String, kana: String)? {
-        let lengths = stride(from: romaji.count - 1, through: start, by: -1)
-        func compose(_ length: Int) -> String {
-            let text = String(romaji.prefix(length))
-            return prefix + converter.compose(text, input: self, commaPeriod: commaPeriod).kana
+    /// 「げ」(ge) や「きょ」(kyo) はまとめて消し、「10kg」のように打ったとおりに入ったところは 1 文字ずつ消す。
+    /// 「3.1」から「1」を消すと「3。」になるように、残りの読みも決め直す。
+    mutating func eraseLast(
+        romaji: String, kana: String, converter: RomajiConverter, commaPeriod: Bool
+    ) -> (romaji: String, kana: String) {
+        let shown = kana + converter.pendingRomaji
+        // 前から続けてかなにしたものと合わなければ、全体をかなにし直したものと比べる
+        var whole = ComposingInput()
+        whole.keypadPositions = keypadPositions
+        for input in [self, whole] where input.start < romaji.count {
+            let result = converter.compose(romaji, input: input, commaPeriod: commaPeriod)
+            let pending = converter.pendingRomaji
+            let isSame = [pending, converter.flush() ?? ""].contains { shown == input.prefix + result.kana + $0 }
+            guard isSame else { continue }
+            self = input
+            return eraseLastUnit(romaji, isDirect: result.isDirect, converter: converter, commaPeriod: commaPeriod)
         }
-        var length = lengths.first { compose($0) == kana && converter.pendingRomaji.isEmpty }
-        // 数字や単位のように打ったとおりに入ったものは、打った文字を 1 つ消す
-        if length == nil, romaji.count > start, romaji.last == erased { length = romaji.count - 1 }
-        guard let length else {
-            converter.clear()
-            return nil
-        }
-        self.kana = compose(length)
+        // 読みがローマ字と対応していないときは、それぞれの末尾を消す
+        let rest = whole.eraseLastUnit(romaji, isDirect: false, converter: converter, commaPeriod: commaPeriod)
+        converter.clear()
+        return (rest.romaji, String(shown.dropLast()))
+    }
+
+    private mutating func eraseLastUnit(
+        _ romaji: String, isDirect: Bool, converter: RomajiConverter, commaPeriod: Bool
+    ) -> (romaji: String, kana: String) {
+        guard romaji.count > start else { return (romaji, kana) }
+        let isLiteral = isDirect || keypadPositions.contains(romaji.count - 1)
+            || converter.endsWithLiteral(romaji, commaPeriod: commaPeriod)
+        var rest = romaji
+        repeat {
+            rest.removeLast()
+            kana = prefix + converter.compose(rest, input: self, commaPeriod: commaPeriod).kana
+        } while !isLiteral && !converter.pendingRomaji.isEmpty
         pendingRomaji = converter.pendingRomaji
-        return (String(romaji.prefix(length)), self.kana)
+        return (rest, kana)
     }
 }
 

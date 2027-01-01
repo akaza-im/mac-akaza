@@ -26,21 +26,11 @@ extension AkazaInputController {
     }
 
     func handleBackspaceWithoutHistoryInComposing(client: any IMKTextInput) -> Bool {
-        if romajiConverter.backspace() {
-            updateComposingMarkedText(client: client)
-            scheduleSuggest(client: client)
-            return true
-        }
-        guard !composedHiragana.isEmpty else { return false }
-        let erased = composedHiragana.removeLast()
-        // 続けて打った文字を、消した文字に続くものとして読まないように、ローマ字も消す
-        if let rest = composingInput.rewind(
-            romaji: rawRomajiInput, to: composedHiragana, erased: erased,
-            converter: romajiConverter, commaPeriod: usesCommaPeriod
-        ) {
-            rawRomajiInput = rest.romaji
-            composedHiragana = rest.kana
-        }
+        guard !composedHiragana.isEmpty || !romajiConverter.pendingRomaji.isEmpty else { return false }
+        // 読みだけを消すと、続けて打った文字の読みや、F10 で変換した結果に、消した文字が残る
+        (rawRomajiInput, composedHiragana) = composingInput.eraseLast(
+            romaji: rawRomajiInput, kana: composedHiragana, converter: romajiConverter, commaPeriod: usesCommaPeriod
+        )
         updateComposingMarkedText(client: client)
         scheduleSuggest(client: client)
         return true
