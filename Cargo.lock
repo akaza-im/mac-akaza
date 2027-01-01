@@ -515,8 +515,8 @@ checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
 name = "libakaza"
-version = "2026.1229.0"
-source = "git+https://github.com/akaza-im/akaza.git?tag=v2026.1229.0#a468d632981f3e973da296e5ecd1040640421c45"
+version = "2026.1231.0"
+source = "git+https://github.com/akaza-im/akaza.git?tag=v2026.1231.0#88b9f1429c0cf2055f3cd50cde3ba9656b311e0a"
 dependencies = [
  "aes",
  "anyhow",
@@ -536,6 +536,7 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
+ "unicode-normalization",
  "xdg",
 ]
 
@@ -864,6 +865,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -874,6 +881,15 @@ name = "unicode-ident"
 version = "1.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-width"
