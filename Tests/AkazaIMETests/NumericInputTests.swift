@@ -193,6 +193,27 @@ final class NumericInputTests: XCTestCase {
         }
     }
 
+    /// 変換結果が届いてから Esc で取り消すことを繰り返しても、F10 の結果が残りの読みと合う
+    func testFunctionKeyAfterEscapingConversionRepeatedly() throws {
+        let controller = try makeController()
+        for (typed, kana) in [("kan", "かん"), ("an", "かんあん")] {
+            type(typed, controller)
+            press(" ", 49, controller)
+            XCTAssertEqual(controller.composedHiragana, kana)
+            // startConversion に結果が届いたときと同じ状態にする
+            let path = KBestPath(segments: [[ConvertCandidate(surface: kana, yomi: kana, cost: 0)]], cost: 0)
+            controller.inputState = .converting(ConversionSession(typedHiragana: kana, path: path))
+            controller.composedHiragana = ""
+            press("\u{1B}", 53, controller)
+            XCTAssertEqual(preedit(controller), kana)
+        }
+        type("3", controller)
+        for _ in 0..<3 { press("\u{7F}", 51, controller) }
+        XCTAssertEqual(controller.rawRomajiInput, "kan")
+        press("\u{F70D}", 109, controller) // F10
+        XCTAssertEqual(controller.functionKeyState?.displayText, "kan")
+    }
+
     func testDigitRightAfterConversionIsInput() throws {
         // Home (115) のように何もしないキーを挟んでも同じ
         for ignoredKeyCodes in [[], [UInt16(115)]] {
