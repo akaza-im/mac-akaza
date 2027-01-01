@@ -116,9 +116,11 @@ class AkazaServerProcess {
         proc.standardOutput = stdout
 
         proc.terminationHandler = { [weak self] terminatedProcess in
+            // メインキューで待たされた時間を、動いていた時間に含めない
+            let terminatedAt = ProcessInfo.processInfo.systemUptime
             let status = terminatedProcess.terminationStatus
             NSLog("AkazaIME: akaza-server terminated with status \(status)")
-            DispatchQueue.main.async { self?.handleTermination(of: terminatedProcess) }
+            DispatchQueue.main.async { self?.handleTermination(of: terminatedProcess, at: terminatedAt) }
         }
 
         do {
@@ -145,11 +147,12 @@ class AkazaServerProcess {
 
     // メインキューで呼ばれること。self.process === terminatedProcess チェックで
     // restart() が既に新プロセスを起動済みの場合の二重起動を防ぐ。
-    private func handleTermination(of terminatedProcess: Process) {
+    private func handleTermination(of terminatedProcess: Process, at terminatedAt: TimeInterval) {
         guard process === terminatedProcess, shouldRestart else { return }
 
-        let uptime = ProcessInfo.processInfo.systemUptime - startedAt
-        let delay = backoff.delay(afterUptime: uptime)
+        disconnect()
+
+        let delay = backoff.delay(afterUptime: terminatedAt - startedAt)
         NSLog("AkazaIME: restarting akaza-server in \(delay)s (attempt \(backoff.failureCount))")
 
         let workItem = DispatchWorkItem { [weak self] in
@@ -160,6 +163,14 @@ class AkazaServerProcess {
         }
         pendingRestart = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
+
+    /// 終了したプロセスに変換を頼まないようにする。起動し直すまでは、辞書の準備中と同じ動作になる。
+    /// パイプを外すので、遅れて届いた ping の応答で準備完了に戻ることもない。
+    func disconnect() {
+        stdinPipe = nil
+        stdoutPipe = nil
+        ServerReadiness.shared.markNotReady()
     }
 
     func restart() {
