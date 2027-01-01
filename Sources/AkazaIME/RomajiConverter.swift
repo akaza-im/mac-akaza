@@ -7,9 +7,12 @@ enum ConversionResult {
 }
 
 class RomajiConverter {
-    private var mapping: [String: String] = [:]
+    private(set) var mapping: [String: String] = [:]
     private var prefixes: Set<String> = []
     private var buffer: String = ""
+    /// かなになる、2 文字以上のローマ字と、その長さ
+    private(set) var kanaKeys: Set<String> = []
+    private(set) var kanaKeyLengths: Set<Int> = []
 
     var pendingRomaji: String { buffer }
 
@@ -74,10 +77,13 @@ class RomajiConverter {
         return FileManager.default.contents(atPath: path)
     }
 
+    /// ローマ字テーブルを置いてあるディレクトリ。テストでは、リポジトリにあるものを使う
+    static var tableDirectory = Bundle.main.resourcePath.map { ($0 as NSString).appendingPathComponent("romkan") }
+
     /// ローマ字テーブルのファイルのパス。ファイルがなければ nil
     static func tablePath(_ tableName: String) -> String? {
-        guard let resourcePath = Bundle.main.resourcePath else { return nil }
-        let path = (resourcePath as NSString).appendingPathComponent("romkan/\(tableName).json")
+        guard let directory = tableDirectory else { return nil }
+        let path = (directory as NSString).appendingPathComponent("\(tableName).json")
         return FileManager.default.fileExists(atPath: path) ? path : nil
     }
 
@@ -89,6 +95,17 @@ class RomajiConverter {
                 prefixes.insert(prefix)
             }
         }
+        // 「zj」は「↓」
+        kanaKeys = Set(mapping.filter { key, kana in
+            key.utf8.count > 1 && key.utf8.first.isLower
+                && kana.unicodeScalars.first.map { ("ぁ"..."ん").contains($0) } ?? false
+        }.keys)
+        kanaKeyLengths = Set(kanaKeys.map(\.utf8.count))
+    }
+
+    /// `prefix` で始まるキーがあるか
+    func hasKey(startingWith prefix: String) -> Bool {
+        isPrefix(prefix) || hasExactMatch(prefix)
     }
 
     private func hasExactMatch(_ key: String) -> Bool {

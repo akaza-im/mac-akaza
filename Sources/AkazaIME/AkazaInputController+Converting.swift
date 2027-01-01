@@ -5,6 +5,7 @@ import InputMethodKit
 extension AkazaInputController {
     func handleConvertingState(event: NSEvent, keyCode: UInt16, client: any IMKTextInput) -> Bool {
         let isShiftPressed = event.modifierFlags.contains(.shift)
+        let isJustConverted = endJustConverted()
 
         switch keyCode {
         case 49: // Space
@@ -27,7 +28,7 @@ extension AkazaInputController {
         case 51: // Backspace
             return handleBackspaceInConverting(client: client)
         default:
-            return handleDefaultKeyInConverting(event: event, client: client)
+            return handleDefaultKeyInConverting(event: event, isJustConverted: isJustConverted, client: client)
         }
     }
 
@@ -42,8 +43,20 @@ extension AkazaInputController {
         }
     }
 
-    private func handleDefaultKeyInConverting(event: NSEvent, client: any IMKTextInput) -> Bool {
-        if let characters = event.characters, let char = characters.first,
+    /// 変換した直後かどうかを返し、次のキーからは直後でないものとして扱う。
+    @discardableResult
+    func endJustConverted() -> Bool {
+        guard case .converting(var session) = inputState, session.isJustConverted else { return false }
+        session.isJustConverted = false
+        inputState = .converting(session)
+        return true
+    }
+
+    private func handleDefaultKeyInConverting(
+        event: NSEvent, isJustConverted: Bool, client: any IMKTextInput
+    ) -> Bool {
+        // 変換した直後の数字は、「会議は」を変換して「3時」と続けて打てるように、確定してから入力する
+        if !isJustConverted, let characters = event.characters, let char = characters.first,
            let number = Int(String(char)), (1...9).contains(number) {
             return handleNumberKeyInConverting(number: number, client: client)
         }
