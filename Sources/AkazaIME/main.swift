@@ -71,8 +71,8 @@ guard imkServer != nil else {
     exit(1)
 }
 
-let akazaServerProcess = AkazaServerProcess()
-let akazaClient = JSONRPCClient(serverProcess: akazaServerProcess)
+// 再起動に応じる処理を登録するため、起動する前に作っておく
+_ = akazaClient
 
 // SKK-JISYO.L がなければバックグラウンドでダウンロードしてから起動
 // 既にある場合はそのまま即起動
