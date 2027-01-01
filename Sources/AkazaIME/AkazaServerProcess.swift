@@ -6,7 +6,9 @@ class AkazaServerProcess {
     var stdinPipe: Pipe?
     var stdoutPipe: Pipe?
 
-    private var restartCount = 0
+    private var backoff = RestartBackoff()
+    /// 起動した時刻 (システムの稼働時間)
+    private var startedAt: TimeInterval = 0
     private var shouldRestart = true
     private var pendingRestart: DispatchWorkItem?
 
@@ -114,9 +116,11 @@ class AkazaServerProcess {
         proc.standardOutput = stdout
 
         proc.terminationHandler = { [weak self] terminatedProcess in
+            // メインキューで待たされた時間を、動いていた時間に含めない
+            let terminatedAt = ProcessInfo.processInfo.systemUptime
             let status = terminatedProcess.terminationStatus
             NSLog("AkazaIME: akaza-server terminated with status \(status)")
-            DispatchQueue.main.async { self?.handleTermination(of: terminatedProcess) }
+            DispatchQueue.main.async { self?.handleTermination(of: terminatedProcess, at: terminatedAt) }
         }
 
         do {
@@ -125,7 +129,7 @@ class AkazaServerProcess {
             self.process = proc
             self.stdinPipe = stdin
             self.stdoutPipe = stdout
-            self.restartCount = 0
+            self.startedAt = ProcessInfo.processInfo.systemUptime
         } catch {
             NSLog("AkazaIME: failed to start akaza-server: \(error)")
         }
@@ -143,12 +147,13 @@ class AkazaServerProcess {
 
     // メインキューで呼ばれること。self.process === terminatedProcess チェックで
     // restart() が既に新プロセスを起動済みの場合の二重起動を防ぐ。
-    private func handleTermination(of terminatedProcess: Process) {
+    private func handleTermination(of terminatedProcess: Process, at terminatedAt: TimeInterval) {
         guard process === terminatedProcess, shouldRestart else { return }
 
-        let delay = min(pow(2.0, Double(restartCount)), 15.0)
-        restartCount += 1
-        NSLog("AkazaIME: restarting akaza-server in \(delay)s (attempt \(restartCount))")
+        disconnect()
+
+        let delay = backoff.delay(afterUptime: terminatedAt - startedAt)
+        NSLog("AkazaIME: restarting akaza-server in \(delay)s (attempt \(backoff.failureCount))")
 
         let workItem = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
@@ -158,6 +163,14 @@ class AkazaServerProcess {
         }
         pendingRestart = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
+
+    /// 終了したプロセスに変換を頼まないようにする。起動し直すまでは、辞書の準備中と同じ動作になる。
+    /// パイプを外すので、遅れて届いた ping の応答で準備完了に戻ることもない。
+    func disconnect() {
+        stdinPipe = nil
+        stdoutPipe = nil
+        ServerReadiness.shared.markNotReady()
     }
 
     func restart() {
@@ -170,7 +183,7 @@ class AkazaServerProcess {
         stdinPipe = nil
         stdoutPipe = nil
         shouldRestart = true
-        restartCount = 0
+        backoff.reset()
         start()
         onRestart?()
     }
