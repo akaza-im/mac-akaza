@@ -131,6 +131,24 @@ final class NumericInputTests: XCTestCase {
         }
     }
 
+    /// 続けて消したときも、消した文字をローマ字に残さない
+    func testBackspaceAfterCancelingConversionErasesPendingRomaji() throws {
+        for (typed, rests) in [
+            ("10kg", ["10k", "10", "1"]), ("10km/h", ["10km/", "10km", "10k", "10"]), ("kyou3nin", ["kyou3ni", "kyou3", "kyou", "kyo", ""])
+        ] {
+            let controller = try makeController()
+            type(typed, controller)
+            press(" ", 49, controller)
+            for rest in rests {
+                press("\u{7F}", 51, controller)
+                XCTAssertEqual(controller.rawRomajiInput, rest)
+            }
+            guard let last = rests.last, !last.isEmpty else { continue }
+            press("\u{F70D}", 109, controller) // F10
+            XCTAssertEqual(controller.functionKeyState?.displayText, last)
+        }
+    }
+
     /// 変換をやめて「ん」に決まった「n」は、続けて母音を打っても「な」にしない
     func testFixedKanaIsKeptAfterCancelingConversion() throws {
         let controller = try makeController()
