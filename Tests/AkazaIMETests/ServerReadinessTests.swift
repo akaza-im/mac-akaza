@@ -49,6 +49,52 @@ final class ServerReadinessTests: XCTestCase {
         wait(for: [ready], timeout: 5)
     }
 
+    // 落ちてから起動し直すまでに Space を押したら、新しいプロセスの準備ができてから 1 回だけ変換する
+    func testSpaceBeforeRestartIsPostponedUntilNewServerIsReady() throws {
+        let (process, client) = makeClient()
+        client.startReaderLoop()
+        let firstReady = expectation(forNotification: .akazaServerDidBecomeReady, object: nil)
+        try respond(to: readRequestID(from: process), on: process)
+        wait(for: [firstReady], timeout: 5)
+
+        process.disconnect()
+        XCTAssertFalse(ServerReadiness.shared.isReady)
+
+        let input = MockTextInput()
+        let controller = try makeController()
+        type("か", controller: controller, client: input)
+        XCTAssertTrue(controller.handle(makeKeyDownEvent(characters: " ", keyCode: 49), client: input))
+        XCTAssertNotNil(controller.actionWhenServerReady)
+        // テストでは変換できないので、呼ばれた回数だけを数える
+        var count = 0
+        controller.actionWhenServerReady = { count += 1 }
+
+        process.stdinPipe = Pipe()
+        process.stdoutPipe = Pipe()
+        client.startReaderLoop()
+        let secondReady = expectation(forNotification: .akazaServerDidBecomeReady, object: nil)
+        try respond(to: readRequestID(from: process), on: process)
+        wait(for: [secondReady], timeout: 5)
+        controller.handleServerDidBecomeReady()
+        controller.handleServerDidBecomeReady()
+        XCTAssertEqual(count, 1)
+    }
+
+    // 落ちる直前に返った ping の応答が遅れて届いても、準備完了に戻さない
+    func testLateResponseAfterDisconnectIsIgnored() throws {
+        let (process, client) = makeClient()
+        client.startReaderLoop()
+        let requestID = try readRequestID(from: process)
+        let stdout = try XCTUnwrap(process.stdoutPipe)
+
+        process.disconnect()
+        let response = "{\"jsonrpc\":\"2.0\",\"id\":\(requestID),\"result\":{}}\n"
+        try stdout.fileHandleForWriting.write(contentsOf: Data(response.utf8))
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+
+        XCTAssertFalse(ServerReadiness.shared.isReady)
+    }
+
     func testHiraganaCanBeTypedAndCommittedWhileLoading() throws {
         let client = MockTextInput()
         let controller = try makeController()
