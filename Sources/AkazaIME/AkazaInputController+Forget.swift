@@ -15,6 +15,7 @@ extension AkazaInputController {
 
     /// 選んでいる候補について学習した内容を忘れ、変換し直す。
     func handleForgetCandidate(client: any IMKTextInput) -> Bool {
+        endJustConverted()
         guard case .converting(let session) = inputState,
               let candidate = session.focusedCandidate else { return true }
 

@@ -3,43 +3,19 @@ import Cocoa
 // MARK: - Character processing helpers
 
 extension AkazaInputController {
-    func processCharacter(_ char: Character, scalar: UInt32, isKeypad: Bool) {
-        if scalar >= 0x41 && scalar <= 0x5A {
-            // 大文字 ASCII: 直接入力モードへ移行
-            enterDirectInputMode(char)
-        } else if isKeypad {
-            // テンキーの「/」や「.」は、「・」や「。」にせずそのまま入力する
-            composedHiragana += (romajiConverter.flush() ?? "") + String(char)
-        } else if isDirectInputMode && scalar >= 0x21 && scalar <= 0x7E {
-            // 直接入力モード中の printable ASCII: ローマ字変換せず preedit に積む
-            composedHiragana += String(char)
-        } else {
-            isDirectInputMode = false
-            feedToRomajiConverter(char)
-        }
-    }
+    var usesCommaPeriod: Bool { Settings.shared.punctuationStyle == .commaPeriod }
 
-    func enterDirectInputMode(_ char: Character) {
-        if !isDirectInputMode {
-            if let flushed = romajiConverter.flush() {
-                composedHiragana += flushed
-            }
-            isDirectInputMode = true
-        }
-        composedHiragana += String(char)
-    }
-
-    func feedToRomajiConverter(_ char: Character) {
-        let results = romajiConverter.feed(char)
-        for result in results {
-            switch result {
-            case .converted(let hiragana):
-                composedHiragana += applyPunctuationStyle(hiragana)
-            case .pending:
-                break
-            case .passthrough(let character):
-                composedHiragana += String(character)
-            }
-        }
+    /// 打った文字を加え、入力の全体をかなにし直す。
+    func processCharacter(_ char: Character, isKeypad: Bool) {
+        composingInput.sync(
+            romajiCount: rawRomajiInput.count, kana: composedHiragana,
+            pendingRomaji: romajiConverter.pendingRomaji, isDirect: isDirectInputMode
+        )
+        rawRomajiInput.append(char)
+        let result = composingInput.update(
+            romaji: rawRomajiInput, isKeypad: isKeypad, converter: romajiConverter, commaPeriod: usesCommaPeriod
+        )
+        composedHiragana = result.kana
+        isDirectInputMode = result.isDirect
     }
 }

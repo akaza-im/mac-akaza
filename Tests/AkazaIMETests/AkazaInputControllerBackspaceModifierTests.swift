@@ -96,7 +96,7 @@ final class BackspaceHandlingTests: XCTestCase {
     }
 
     // converting → composing に戻った後、続けて backspace を押すと
-    // inputHistory なしのパス（handleBackspaceWithoutHistoryInComposing）で1文字削除される
+    // 1文字ずつ削除される
     func testBackspaceAfterReturningFromConverting() {
         let client = MockTextInput()
         guard let controller = AkazaInputController(server: nil, delegate: nil, client: nil) else {
@@ -113,7 +113,7 @@ final class BackspaceHandlingTests: XCTestCase {
         XCTAssertEqual(controller.inputStateDescription, "composing")
         XCTAssertEqual(controller.composedHiragana, "a")
 
-        // 2回目: inputHistory が空 → handleBackspaceWithoutHistoryInComposing が動作し "a" を削除
+        // 2回目: "a" を削除
         XCTAssertTrue(controller.handle(backspace, client: client))
         XCTAssertEqual(controller.composedHiragana, "")
         XCTAssertEqual(client.insertedTexts.count, 0)
@@ -135,9 +135,6 @@ final class BackspaceHandlingTests: XCTestCase {
 
         controller.inputState = .composing
         controller.composedHiragana = "x"
-        controller.inputHistory = [
-            ComposingSnapshot(composedHiragana: "", romajiBuffer: "")
-        ]
 
         let event = makeKeyDownEvent(
             characters: characters,

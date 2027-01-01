@@ -22,6 +22,8 @@ struct ConversionSession {
     let forceRanges: [[Int]]?
     /// 打ち間違いを直して変換していれば、直す前と後の入力。このとき originalHiragana は直した後の読み
     let correction: AppliedCorrection?
+    /// 変換した直後で、まだ候補や文節を選ぶ操作をしていないか
+    var isJustConverted = false
 
     init(
         originalHiragana: String, clauses: [[ConvertCandidate]], forceRanges: [[Int]]? = nil,
@@ -43,6 +45,7 @@ struct ConversionSession {
                 AppliedCorrection(typedHiragana: typedHiragana, romaji: $0.romaji)
             }
         )
+        isJustConverted = true
     }
 
     var selectedCandidates: [(surface: String, yomi: String)] {

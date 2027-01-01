@@ -5,20 +5,14 @@ extension Notification.Name {
     static let romkanTableDidChange = Notification.Name("AkazaIMERomkanTableDidChange")
 }
 
-struct ComposingSnapshot {
-    let composedHiragana: String
-    let romajiBuffer: String
-    let rawRomajiInput: String
-}
-
 @objc(AkazaInputController)
 class AkazaInputController: IMKInputController {
     var composedHiragana: String = ""
     var rawRomajiInput: String = ""
+    var composingInput = ComposingInput()
     let romajiConverter = RomajiConverter(tableName: Settings.shared.romkanTable)
     var inputState: InputState = .composing
     static let candidateWindow = CandidateWindowController()
-    var inputHistory: [ComposingSnapshot] = []
     var functionKeyState: FunctionKeyState?
     var alternativeSelectionState: AlternativeSelectionState?
     var leftContext = LeftContext()
@@ -63,6 +57,7 @@ class AkazaInputController: IMKInputController {
     }
 
     // 大文字 ASCII を入力したときに true になる直接入力モード。
+    // ただし「10kW」「A4」のように数字に付いた大文字は、ローマ字の途中にあるものとして扱う。
     // このモードでは後続の printable ASCII もローマ字変換せず preedit に積み、
     // スペースで変換せずそのままコミットする（例: "Java" → "Java"）。
     var isDirectInputMode = false
@@ -158,14 +153,12 @@ class AkazaInputController: IMKInputController {
             rememberCommitted(text)
             composedHiragana = ""
             isDirectInputMode = false
-            clearInputHistory()
             Self.candidateWindow.hide()
             return true
         }
 
         // 変換結果が返るまでひらがなのままマークアップして表示
         composedHiragana = text
-        clearInputHistory()
         updateComposingMarkedText(client: client)
         Self.candidateWindow.hide()
 
@@ -206,7 +199,6 @@ class AkazaInputController: IMKInputController {
         guard !text.isEmpty else {
             composedHiragana = ""
             isDirectInputMode = false
-            clearInputHistory()
             Self.candidateWindow.hide()
             return true
         }
@@ -216,7 +208,6 @@ class AkazaInputController: IMKInputController {
         composedHiragana = ""
         isDirectInputMode = false
         rawRomajiInput = ""
-        clearInputHistory()
         Self.candidateWindow.hide()
         return true
     }
@@ -227,29 +218,8 @@ class AkazaInputController: IMKInputController {
         isDirectInputMode = false
         rawRomajiInput = ""
         romajiConverter.clear()
-        clearInputHistory()
         Self.candidateWindow.hide()
         updateComposingMarkedText(client: client)
-        return true
-    }
-
-    func handleBackspaceInComposing(client: any IMKTextInput) -> Bool {
-        guard !inputHistory.isEmpty else {
-            return handleBackspaceWithoutHistoryInComposing(client: client)
-        }
-
-        // Skip snapshots with non-empty romajiBuffer to treat multi-key romaji sequences
-        // (e.g. "ge" → "げ") as a single character for backspace purposes.
-        var snapshot: ComposingSnapshot
-        repeat {
-            snapshot = inputHistory.removeLast()
-        } while !snapshot.romajiBuffer.isEmpty && !inputHistory.isEmpty
-
-        composedHiragana = snapshot.composedHiragana
-        romajiConverter.setBuffer(snapshot.romajiBuffer)
-        rawRomajiInput = snapshot.rawRomajiInput
-        updateComposingMarkedText(client: client)
-        scheduleSuggest(client: client)
         return true
     }
 
@@ -262,29 +232,13 @@ class AkazaInputController: IMKInputController {
             if !hasPreedit {
                 // 直前の入力のローマ字が残っていると、読みと対応しなくなる
                 rawRomajiInput = ""
+                composingInput = ComposingInput()
             }
-            saveInputSnapshot()
-            rawRomajiInput.append(char)
-            processCharacter(char, scalar: scalar, isKeypad: event.modifierFlags.contains(.numericPad))
+            processCharacter(char, isKeypad: event.modifierFlags.contains(.numericPad))
         }
         updateComposingMarkedText(client: client)
         scheduleSuggest(client: client)
         return true
-    }
-
-    // MARK: - Input history
-
-    private func saveInputSnapshot() {
-        let snapshot = ComposingSnapshot(
-            composedHiragana: composedHiragana,
-            romajiBuffer: romajiConverter.pendingRomaji,
-            rawRomajiInput: rawRomajiInput
-        )
-        inputHistory.append(snapshot)
-    }
-
-    func clearInputHistory() {
-        inputHistory.removeAll()
     }
 }
 
@@ -350,15 +304,6 @@ extension AkazaInputController {
         case .converting:
             return handleConvertingState(event: event, keyCode: keyCode, client: client)
         }
-    }
-}
-
-// MARK: - Punctuation style
-
-extension AkazaInputController {
-    func applyPunctuationStyle(_ text: String) -> String {
-        guard Settings.shared.punctuationStyle == .commaPeriod else { return text }
-        return text.replacingOccurrences(of: "。", with: "．").replacingOccurrences(of: "、", with: "，")
     }
 }
 

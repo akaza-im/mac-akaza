@@ -7,9 +7,14 @@ enum ConversionResult {
 }
 
 class RomajiConverter {
-    private var mapping: [String: String] = [:]
+    private(set) var mapping: [String: String] = [:]
     private var prefixes: Set<String> = []
     private var buffer: String = ""
+    /// 最後にかなにしたか、そのまま通したローマ字の長さ。「げ」(ge) なら 2
+    private(set) var lastUnitLength = 0
+    /// かなになる、2 文字以上のローマ字と、その長さ
+    private(set) var kanaKeys: Set<String> = []
+    private(set) var kanaKeyLengths: Set<Int> = []
 
     var pendingRomaji: String { buffer }
 
@@ -74,10 +79,13 @@ class RomajiConverter {
         return FileManager.default.contents(atPath: path)
     }
 
+    /// ローマ字テーブルを置いてあるディレクトリ。テストでは、リポジトリにあるものを使う
+    static var tableDirectory = Bundle.main.resourcePath.map { ($0 as NSString).appendingPathComponent("romkan") }
+
     /// ローマ字テーブルのファイルのパス。ファイルがなければ nil
     static func tablePath(_ tableName: String) -> String? {
-        guard let resourcePath = Bundle.main.resourcePath else { return nil }
-        let path = (resourcePath as NSString).appendingPathComponent("romkan/\(tableName).json")
+        guard let directory = tableDirectory else { return nil }
+        let path = (directory as NSString).appendingPathComponent("\(tableName).json")
         return FileManager.default.fileExists(atPath: path) ? path : nil
     }
 
@@ -89,6 +97,17 @@ class RomajiConverter {
                 prefixes.insert(prefix)
             }
         }
+        // 「zj」は「↓」
+        kanaKeys = Set(mapping.filter { key, kana in
+            key.utf8.count > 1 && key.utf8.first.isLower
+                && kana.unicodeScalars.first.map { ("ぁ"..."ん").contains($0) } ?? false
+        }.keys)
+        kanaKeyLengths = Set(kanaKeys.map(\.utf8.count))
+    }
+
+    /// `prefix` で始まるキーがあるか
+    func hasKey(startingWith prefix: String) -> Bool {
+        isPrefix(prefix) || hasExactMatch(prefix)
     }
 
     private func hasExactMatch(_ key: String) -> Bool {
@@ -110,6 +129,7 @@ class RomajiConverter {
             if exact && !prefix {
                 // 完全一致かつプレフィックスでない → 変換確定
                 results.append(.converted(mapping[buffer]!))
+                lastUnitLength = buffer.count
                 buffer = ""
                 return results
             }
@@ -130,6 +150,7 @@ class RomajiConverter {
             if !backtrack(&results) {
                 // バックトラックでもマッチしない → 先頭文字を passthrough
                 let first = buffer.removeFirst()
+                lastUnitLength = 1
                 results.append(.passthrough(first))
             }
         }
@@ -143,6 +164,7 @@ class RomajiConverter {
             let candidate = String(buffer.prefix(length))
             if let converted = mapping[candidate] {
                 results.append(.converted(converted))
+                lastUnitLength = length
                 buffer = String(buffer.dropFirst(length))
                 return true
             }
@@ -150,23 +172,21 @@ class RomajiConverter {
         return false
     }
 
-    func backspace() -> Bool {
-        guard !buffer.isEmpty else { return false }
-        buffer.removeLast()
-        return true
-    }
-
     func flush() -> String? {
         guard !buffer.isEmpty else { return nil }
-        // "n" → "ん"
-        if buffer == "n" {
-            buffer = ""
-            return "ん"
-        }
-        // それ以外はそのまま返す
-        let remaining = buffer
-        buffer = ""
-        return remaining
+        lastUnitLength = buffer.count
+        defer { buffer = "" }
+        // 「う」に濁点が続くかもしれないときのように、続きを待っていたキーを、そこまでのかなに決める
+        if let kana = mapping[buffer] { return kana }
+        // "n" が表になくても「ん」にする
+        return buffer == "n" ? "ん" : buffer
+    }
+
+    /// かなにせず、そのまま入力する。
+    func pass(_ character: Character) -> String {
+        let text = (flush() ?? "") + String(character)
+        lastUnitLength = 1
+        return text
     }
 
     func clear() {

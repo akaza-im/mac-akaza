@@ -22,13 +22,11 @@ pub struct Correction {
     pub yomi: String,
 }
 
-/// 記号スタイルやテンキーによって、ローマ字テーブルの割り当てを使わずにそのまま入ることがある記号。
-///
-/// テンキーの「-」は含めない。libakaza が「-」を長音のキーとみなし、電話番号などの「-」を消すため。
-const SYMBOL_KEYS: [char; 5] = ['/', '[', ']', '.', ','];
+/// 記号スタイルやテンキーによって、ローマ字テーブルの割り当てを使わずにそのまま入ることがある記号
+const SYMBOL_KEYS: [char; 6] = ['/', '[', ']', '.', ',', '-'];
 
 /// 読み込んだローマ字テーブルを使い回せるかどうかを決める設定
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 struct RomkanKey {
     table: String,
     comma_period: bool,
@@ -36,11 +34,14 @@ struct RomkanKey {
     raw_symbols: Vec<char>,
 }
 
-/// 打ち間違いを直す。読み込んだローマ字テーブルは、別のテーブルが指定されるまで使い回す。
+/// 読み込んだまま取っておくローマ字テーブルの数。記号の入れ方によって、交互に使うことがある
+const MAX_ROMKANS: usize = 4;
+
+/// 打ち間違いを直す。読み込んだローマ字テーブルは使い回す。
 #[derive(Default)]
 pub struct TypoCorrector {
-    /// 読み込めなかったテーブルは `None` にして、何度も読み直さない
-    romkan: Option<(RomkanKey, Option<RomKanConverter>)>,
+    /// 新しく使ったものほど後ろ。読み込めなかったテーブルは `None` にして、何度も読み直さない
+    romkans: Vec<(RomkanKey, Option<RomKanConverter>)>,
 }
 
 impl TypoCorrector {
@@ -53,15 +54,23 @@ impl TypoCorrector {
         cost: f32,
         context: &LeftContext,
     ) -> Option<Correction> {
-        let romkan = self.romkan(RomkanKey {
+        let key = RomkanKey {
             table: typed.table.clone(),
             comma_period: typed.comma_period,
+            raw_symbols: vec![],
+        };
+        let raw_key = RomkanKey {
             raw_symbols: raw_symbols(&typed.romaji, yomi),
-        })?;
+            ..key.clone()
+        };
+        // 「すーぱー3-5」の「-」は、数字の規則で「-」のまま残ったもの。標準の割り当てのままで合わないときだけ、
+        // 記号スタイルやテンキーでそのまま入ったものとみなす。
         // 途中を消したときなど、ローマ字と読みが対応していなければ、何を打ったのか分からない
-        if romkan.to_hiragana(&typed.romaji) != yomi {
-            return None;
-        }
+        let key = [key, raw_key].into_iter().find(|key| {
+            self.romkan(key)
+                .is_some_and(|romkan| romkan.to_hiragana(&typed.romaji) == yomi)
+        })?;
+        let romkan = self.romkan(&key)?;
         let romaji = correct_unconverted(engine, romkan, &typed.romaji, cost, context)
             .or_else(|| correct_unnatural(engine, romkan, &typed.romaji, cost, context))?;
         Some(Correction {
@@ -70,14 +79,21 @@ impl TypoCorrector {
         })
     }
 
-    fn romkan(&mut self, key: RomkanKey) -> Option<&RomKanConverter> {
-        if !matches!(&self.romkan, Some((loaded, _)) if *loaded == key) {
-            let converter = load_romkan(&key)
-                .inspect_err(|e| error!("Failed to load romkan table {}: {:#}", key.table, e))
-                .ok();
-            self.romkan = Some((key, converter));
+    fn romkan(&mut self, key: &RomkanKey) -> Option<&RomKanConverter> {
+        let loaded = match self.romkans.iter().position(|(it, _)| it == key) {
+            Some(index) => self.romkans.remove(index),
+            None => {
+                let converter = load_romkan(key)
+                    .inspect_err(|e| error!("Failed to load romkan table {}: {:#}", key.table, e))
+                    .ok();
+                (key.clone(), converter)
+            }
+        };
+        if self.romkans.len() >= MAX_ROMKANS {
+            self.romkans.remove(0);
         }
-        self.romkan.as_ref()?.1.as_ref()
+        self.romkans.push(loaded);
+        self.romkans.last()?.1.as_ref()
     }
 }
 
@@ -250,13 +266,20 @@ mod tests {
 
     #[test]
     fn corrects_input_with_raw_symbols() {
-        // 記号スタイルが「[]/」のときの「[」「]」「/」や、テンキーの「.」
+        // 記号スタイルが「[]/」のときの「[」「]」「/」や、テンキーの「.」「-」
         for (romaji, yomi, natural) in [
             ("[arigtaou]", "[ありgたおう]", "[ありがとう]"),
             ("arigtaou/", "ありgたおう/", "ありがとう/"),
             ("3.5arigtaou", "3.5ありgたおう", "3.5ありがとう"),
+            ("1-2arigtaou", "1-2ありgたおう", "1-2ありがとう"),
             // 標準の割り当ての記号と混ざっていてもよい
             ("3.5[arigtaou]", "3.5「ありgたおう」", "3.5「ありがとう」"),
+            ("3.5arigtaou.", "3.5ありgたおう。", "3.5ありがとう。"),
+            (
+                "su-pa-3-5arigtaou",
+                "すーぱー3-5ありgたおう",
+                "すーぱー3-5ありがとう",
+            ),
         ] {
             assert_eq!(
                 correct(natural, &typed(romaji, "default"), yomi).as_deref(),
@@ -272,15 +295,47 @@ mod tests {
         ] {
             assert_eq!(correct(natural, &typed(yomi, "default"), yomi), None);
         }
-        // 「.」がテンキーなら「.」、普通のキーなら「。」になる。どちらがどちらか分からない
+        // 同じ記号をテンキーと普通のキーの両方で打つと、どちらがどちらか分からない
         assert_eq!(
             correct(
-                "3.5ありがとう。",
-                &typed("3.5arigtaou.", "default"),
-                "3.5ありgたおう。"
+                "ありがとう.です。",
+                &typed("arigtaou.desu.", "default"),
+                "ありgたおう.です。"
             ),
             None
         );
+    }
+
+    /// Swift 側の RomajiConverter も同じファイルを読み、同じ読みになることを確かめる。
+    ///
+    /// libakaza を更新してここで失敗したら、数字や記号の規則が変わっている。ファイルを直し、
+    /// Swift 側 (NumericInput.swift など) にも同じ変更を入れる。
+    #[test]
+    fn converts_romaji_like_swift() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../Tests/data/romaji-yomi.tsv");
+        let mut corrector = TypoCorrector::default();
+        let mut wrong = vec![];
+        let lines = fs::read_to_string(path).unwrap();
+        for line in lines.lines().filter(|it| !it.starts_with("# ")) {
+            let [table, style, romaji, yomi] =
+                line.split('\t').collect::<Vec<_>>().try_into().unwrap();
+            let key = RomkanKey {
+                table: typed("", table).table,
+                comma_period: style == "，．",
+                raw_symbols: vec![],
+            };
+            let romkan = corrector.romkan(&key).unwrap();
+            // 英字のまま入力するものは、かなにしない
+            let actual = if romkan.is_latin_input(romaji) {
+                romaji.to_string()
+            } else {
+                romkan.to_hiragana(romaji)
+            };
+            if actual != yomi {
+                wrong.push(format!("{line}: {actual}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     #[test]
@@ -313,7 +368,7 @@ mod tests {
                 comma_period: false,
                 raw_symbols: vec![],
             };
-            corrector.romkan(key).unwrap().to_hiragana("/")
+            corrector.romkan(&key).unwrap().to_hiragana("/")
         };
         assert_eq!(kana(&mut corrector, "default"), "・");
         assert_eq!(kana(&mut corrector, "kana"), "め");

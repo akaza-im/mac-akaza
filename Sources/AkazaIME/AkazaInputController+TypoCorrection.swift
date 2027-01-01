@@ -10,7 +10,7 @@ extension AkazaInputController {
         guard Settings.shared.correctTypos, yomi != uncorrectedYomi,
               let tablePath = RomajiConverter.tablePath(Settings.shared.romkanTable) else { return nil }
         return TypedRomaji(
-            romaji: romaji, tablePath: tablePath, commaPeriod: Settings.shared.punctuationStyle == .commaPeriod
+            romaji: romaji, tablePath: tablePath, commaPeriod: usesCommaPeriod
         )
     }
 
@@ -26,7 +26,6 @@ extension AkazaInputController {
         uncorrectedYomi = correction.typedHiragana
         composedHiragana = correction.typedHiragana
         inputState = .composing
-        clearInputHistory()
         Self.candidateWindow.hide()
         updateComposingMarkedText(client: client)
         return true

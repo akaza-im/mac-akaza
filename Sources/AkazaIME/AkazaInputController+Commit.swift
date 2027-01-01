@@ -31,7 +31,6 @@ extension AkazaInputController {
         guard !text.isEmpty else {
             composedHiragana = ""
             isDirectInputMode = false
-            clearInputHistory()
             return
         }
         commitText(text, client: client)
@@ -39,7 +38,6 @@ extension AkazaInputController {
         composedHiragana = ""
         isDirectInputMode = false
         rawRomajiInput = ""
-        clearInputHistory()
         Self.candidateWindow.hide()
     }
 
@@ -68,7 +66,6 @@ extension AkazaInputController {
         isDirectInputMode = false
         rawRomajiInput = ""
         romajiConverter.clear()
-        clearInputHistory()
         Self.candidateWindow.hide()
     }
 }

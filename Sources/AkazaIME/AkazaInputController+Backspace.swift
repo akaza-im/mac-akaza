@@ -25,14 +25,15 @@ extension AkazaInputController {
         }
     }
 
-    func handleBackspaceWithoutHistoryInComposing(client: any IMKTextInput) -> Bool {
-        if romajiConverter.backspace() {
-            updateComposingMarkedText(client: client)
-            scheduleSuggest(client: client)
-            return true
-        }
-        guard !composedHiragana.isEmpty else { return false }
-        composedHiragana.removeLast()
+    func handleBackspaceInComposing(client: any IMKTextInput) -> Bool {
+        guard !composedHiragana.isEmpty || !romajiConverter.pendingRomaji.isEmpty else { return false }
+        // 読みだけを消すと、続けて打った文字の読みや、F10 で変換した結果に、消した文字が残る
+        let rest = composingInput.eraseLast(
+            romaji: rawRomajiInput, kana: composedHiragana, converter: romajiConverter, commaPeriod: usesCommaPeriod
+        )
+        rawRomajiInput = rest.romaji
+        composedHiragana = rest.result.kana
+        isDirectInputMode = rest.result.isDirect
         updateComposingMarkedText(client: client)
         scheduleSuggest(client: client)
         return true
