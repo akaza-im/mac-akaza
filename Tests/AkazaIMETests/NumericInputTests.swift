@@ -178,6 +178,21 @@ final class NumericInputTests: XCTestCase {
         XCTAssertEqual(preedit(controller), "かんあ3.5")
     }
 
+    /// 変換をやめることを繰り返しても、決まった「ん」より前まで、読みとローマ字をそろえて消す
+    func testBackspaceAfterCancelingConversionRepeatedly() throws {
+        let controller = try makeController()
+        for typed in ["kin", "a", "n", "a"] {
+            type(typed, controller)
+            press(" ", 49, controller)
+        }
+        XCTAssertEqual(preedit(controller), "きんあんあ")
+        for (romaji, kana) in [("kinan", "きんあん"), ("kina", "きんあ"), ("kin", "きん"), ("ki", "き")] {
+            press("\u{7F}", 51, controller)
+            XCTAssertEqual(controller.rawRomajiInput, romaji)
+            XCTAssertEqual(controller.composedHiragana + (controller.romajiConverter.pendingRomaji == "n" ? "ん" : ""), kana)
+        }
+    }
+
     func testDigitRightAfterConversionIsInput() throws {
         // Home (115) のように何もしないキーを挟んでも同じ
         for ignoredKeyCodes in [[], [UInt16(115)]] {

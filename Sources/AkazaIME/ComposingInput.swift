@@ -17,6 +17,8 @@ struct ComposingInput: Equatable {
     /// 最後にかなにした結果。ほかの処理で読みが変わったことを見つけるために使う
     private var kana = ""
     private var pendingRomaji = ""
+    /// `start` をずらす前の状態。古い順。`start` より前を消すときに使う
+    private var ancestors: [ComposingInput] = []
 
     struct Result: Equatable {
         /// かなになった部分。まだかなになっていないローマ字は `RomajiConverter.pendingRomaji` にある
@@ -28,7 +30,9 @@ struct ComposingInput: Equatable {
     /// 今の読みが最後にかなにした結果と違えば、今の読みは変えずに、続きだけをかなにするようにする。
     mutating func sync(romajiCount: Int, kana: String, pendingRomaji: String, isDirect: Bool) {
         guard self.kana != kana || self.pendingRomaji != pendingRomaji else { return }
+        let ancestors = ancestors + [self]
         self = ComposingInput()
+        self.ancestors = ancestors
         start = max(romajiCount - pendingRomaji.count, 0)
         prefix = kana
         startsDirectly = isDirect
@@ -59,7 +63,7 @@ struct ComposingInput: Equatable {
         // 前から続けてかなにしたものと合わなければ、全体をかなにし直したものと比べる
         var whole = ComposingInput()
         whole.keypadPositions = keypadPositions
-        for input in [self, whole] where input.start < romaji.count {
+        for input in [self] + ancestors.reversed() + [whole] where input.start < romaji.count {
             let result = converter.compose(romaji, input: input, commaPeriod: commaPeriod)
             let pending = converter.pendingRomaji
             // 変換をやめたあとは、末尾の「n」が「ん」に決まっている
