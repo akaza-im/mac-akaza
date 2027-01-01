@@ -524,8 +524,8 @@ checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
 name = "libakaza"
-version = "2027.101.0"
-source = "git+https://github.com/akaza-im/akaza.git?tag=v2027.101.0#a86aad02db8543400bb21d0572173ab087476930"
+version = "2027.101.1"
+source = "git+https://github.com/akaza-im/akaza.git?tag=v2027.101.1#5360f61a205e7ca755781de9b2e1e2287d7b55d7"
 dependencies = [
  "aes",
  "anyhow",
@@ -738,9 +738,9 @@ checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
 
 [[package]]
 name = "rsmarisa"
-version = "1.0.0"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87037ae49b03fc16b1b1ee49ff14ed27850563da4e31b3e2548ce942844607e9"
+checksum = "89774c41e215db8791ba65dae6c88dc1e6945a67188e42457e5c4a30dcba066f"
 dependencies = [
  "clap",
  "memmap2",
