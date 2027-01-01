@@ -140,7 +140,6 @@ extension AkazaInputController {
         }
         composedHiragana = session.originalHiragana
         inputState = .composing
-        inputHistory.removeAll()
         Self.candidateWindow.hide()
         return handleBackspaceInComposing(client: client)
     }

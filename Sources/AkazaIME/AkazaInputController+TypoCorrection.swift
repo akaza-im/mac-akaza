@@ -26,7 +26,6 @@ extension AkazaInputController {
         uncorrectedYomi = correction.typedHiragana
         composedHiragana = correction.typedHiragana
         inputState = .composing
-        clearInputHistory()
         Self.candidateWindow.hide()
         updateComposingMarkedText(client: client)
         return true

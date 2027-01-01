@@ -10,6 +10,8 @@ class RomajiConverter {
     private(set) var mapping: [String: String] = [:]
     private var prefixes: Set<String> = []
     private var buffer: String = ""
+    /// 最後にかなにしたか、そのまま通したローマ字の長さ。「げ」(ge) なら 2
+    private(set) var lastUnitLength = 0
     /// かなになる、2 文字以上のローマ字と、その長さ
     private(set) var kanaKeys: Set<String> = []
     private(set) var kanaKeyLengths: Set<Int> = []
@@ -127,6 +129,7 @@ class RomajiConverter {
             if exact && !prefix {
                 // 完全一致かつプレフィックスでない → 変換確定
                 results.append(.converted(mapping[buffer]!))
+                lastUnitLength = buffer.count
                 buffer = ""
                 return results
             }
@@ -147,6 +150,7 @@ class RomajiConverter {
             if !backtrack(&results) {
                 // バックトラックでもマッチしない → 先頭文字を passthrough
                 let first = buffer.removeFirst()
+                lastUnitLength = 1
                 results.append(.passthrough(first))
             }
         }
@@ -160,6 +164,7 @@ class RomajiConverter {
             let candidate = String(buffer.prefix(length))
             if let converted = mapping[candidate] {
                 results.append(.converted(converted))
+                lastUnitLength = length
                 buffer = String(buffer.dropFirst(length))
                 return true
             }
@@ -167,19 +172,21 @@ class RomajiConverter {
         return false
     }
 
-    func backspace() -> Bool {
-        guard !buffer.isEmpty else { return false }
-        buffer.removeLast()
-        return true
-    }
-
     func flush() -> String? {
         guard !buffer.isEmpty else { return nil }
+        lastUnitLength = buffer.count
         defer { buffer = "" }
         // 「う」に濁点が続くかもしれないときのように、続きを待っていたキーを、そこまでのかなに決める
         if let kana = mapping[buffer] { return kana }
         // "n" が表になくても「ん」にする
         return buffer == "n" ? "ん" : buffer
+    }
+
+    /// かなにせず、そのまま入力する。
+    func pass(_ character: Character) -> String {
+        let text = (flush() ?? "") + String(character)
+        lastUnitLength = 1
+        return text
     }
 
     func clear() {

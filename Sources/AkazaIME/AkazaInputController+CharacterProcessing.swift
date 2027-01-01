@@ -11,7 +11,6 @@ extension AkazaInputController {
             romajiCount: rawRomajiInput.count, kana: composedHiragana,
             pendingRomaji: romajiConverter.pendingRomaji, isDirect: isDirectInputMode
         )
-        saveInputSnapshot()
         rawRomajiInput.append(char)
         let result = composingInput.update(
             romaji: rawRomajiInput, isKeypad: isKeypad, converter: romajiConverter, commaPeriod: usesCommaPeriod

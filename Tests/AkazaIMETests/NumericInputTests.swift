@@ -131,21 +131,41 @@ final class NumericInputTests: XCTestCase {
         }
     }
 
-    /// 続けて消したときも、消した文字をローマ字に残さない
-    func testBackspaceAfterCancelingConversionErasesPendingRomaji() throws {
-        for (typed, rests) in [
-            ("10kg", ["10k", "10", "1"]), ("10km/h", ["10km/", "10km", "10k", "10"]), ("kyou3nin", ["kyou3ni", "kyou3", "kyou", "kyo", ""])
+    /// 1 文字分だけを消し、消した文字をローマ字に残さない。入力中でも、変換をやめたあとでも同じ
+    func testBackspaceErasesRomajiOfLastCharacter() throws {
+        for (table, typed, rests) in [
+            ("default", "10kg", ["10k", "10", "1"]), ("default", "10km/h", ["10km/", "10km", "10k", "10"]),
+            ("default", "kyou3nin", ["kyou3ni", "kyou3", "kyou", "kyo", ""]), ("default", "kan3", ["kan", "ka", ""]),
+            ("default", "kanya", ["ka"]), ("default", "kannya", ["kann", "ka"]), ("default", "3.1", ["3.", "3", ""]),
+            ("kana", "te", ["t", ""]), ("kana", "t@e", ["t@", ""]), ("kana", "4e", ["4", ""])
         ] {
-            let controller = try makeController()
-            type(typed, controller)
-            press(" ", 49, controller)
-            for rest in rests {
-                press("\u{7F}", 51, controller)
-                XCTAssertEqual(controller.rawRomajiInput, rest)
+            for cancelsConversion in [false, true] {
+                let controller = try makeController(table: table)
+                type(typed, controller)
+                if cancelsConversion { press(" ", 49, controller) }
+                for rest in rests {
+                    press("\u{7F}", 51, controller)
+                    XCTAssertEqual(controller.rawRomajiInput, rest, "\(table) \(typed)")
+                    // 残りを初めから打ったときと同じ
+                    let expected = try makeController(table: table)
+                    type(rest, expected)
+                    XCTAssertEqual(preedit(controller), preedit(expected), "\(table) \(typed) \(rest)")
+                }
+                guard let last = rests.last, !last.isEmpty else { continue }
+                press("\u{F70D}", 109, controller) // F10
+                XCTAssertEqual(controller.functionKeyState?.displayText, last)
             }
-            guard let last = rests.last, !last.isEmpty else { continue }
-            press("\u{F70D}", 109, controller) // F10
-            XCTAssertEqual(controller.functionKeyState?.displayText, last)
+        }
+    }
+
+    func testEnterAfterBackspaceCommitsRemainingKana() throws {
+        for (table, typed, expected) in [("default", "kan3", "かん"), ("kana", "te", "か")] {
+            let client = MockTextInput()
+            let controller = try makeController(table: table)
+            type(typed, controller)
+            press("\u{7F}", 51, controller, client: client)
+            press("\r", 36, controller, client: client)
+            XCTAssertEqual(client.insertedTexts, [expected])
         }
     }
 
@@ -191,9 +211,9 @@ final class NumericInputTests: XCTestCase {
         controller.composedHiragana + controller.romajiConverter.pendingRomaji
     }
 
-    private func makeController() throws -> AkazaInputController {
+    private func makeController(table: String = "default") throws -> AkazaInputController {
         let controller = try XCTUnwrap(AkazaInputController(server: nil, delegate: nil, client: nil))
-        controller.romajiConverter.reload(tableName: "default")
+        controller.romajiConverter.reload(tableName: table)
         return controller
     }
 
