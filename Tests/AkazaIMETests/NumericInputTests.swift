@@ -48,6 +48,17 @@ final class NumericInputTests: XCTestCase {
         return kana + (converter.flush() ?? "")
     }
 
+    /// 濁点などが続くかもしれないキーで終わっても、かなにする
+    func testFlushConvertsKeyWaitingForNextKey() {
+        for (table, typed, expected) in [
+            ("kana", "a", "ち"), ("kana", "4", "う"), ("kana", "ekt", "いのか"), ("kana", "4@", "ゔ"),
+            ("default", "kan", "かん"), ("default", "kak", "かk"), ("azik", "kan", "かん")
+        ] {
+            let converter = RomajiConverter(tableName: table)
+            XCTAssertEqual(type(typed, converter, commaPeriod: false), expected, "\(table) \(typed)")
+        }
+    }
+
     func testPreeditFollowsLaterInput() throws {
         let controller = try makeController()
         var preedits: [String] = []

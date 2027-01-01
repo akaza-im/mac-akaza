@@ -175,15 +175,11 @@ class RomajiConverter {
 
     func flush() -> String? {
         guard !buffer.isEmpty else { return nil }
-        // "n" → "ん"
-        if buffer == "n" {
-            buffer = ""
-            return "ん"
-        }
-        // それ以外はそのまま返す
-        let remaining = buffer
-        buffer = ""
-        return remaining
+        defer { buffer = "" }
+        // 「う」に濁点が続くかもしれないときのように、続きを待っていたキーを、そこまでのかなに決める
+        if let kana = mapping[buffer] { return kana }
+        // "n" が表になくても「ん」にする
+        return buffer == "n" ? "ん" : buffer
     }
 
     func clear() {
