@@ -77,8 +77,13 @@ ifeq ($(VARIANT),dev)
 		$(PLIST) $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
 	sed -i '' 's/= "Akaza/= "Akaza Dev/' $(APP)/Contents/Resources/*.lproj/InfoPlist.strings
 	$(PLISTBUDDY) -c "Set :CFBundleName Akaza Dev" -c "Set :CFBundleDisplayName Akaza Dev" $(PLIST)
-	# テンプレート扱いだと単色で描かれて黄色が出ないので、開発ビルドはカラーのまま表示させる
-	$(PLISTBUDDY) -c "Set :TISIconIsTemplate false" $(PLIST)
+	# 配布版はテンプレート画像 (akaza-menu.tiff) をメニューバーの色で単色に描くが、
+	# 開発ビルドは黄色のアイコン (akaza.tiff) をカラーのまま表示して配布版と見分けられるようにする。
+	# TIS は入力モードごとの TISIconIsTemplate を見る
+	for kv in "TISIconIsTemplate=false" "tsInputModeMenuIconFileKey=akaza.tiff" \
+		"tsInputModeAlternateMenuIconFileKey=akaza.tiff" "tsInputModePaletteIconFileKey=akaza.tiff"; do \
+		$(PLISTBUDDY) -c "Set :ComponentInputModeDict:tsInputModeListKey:com.github.tokuhirom.inputmethod.Japanese.AkazaDev.Japanese:$${kv%%=*} $${kv#*=}" $(PLIST) || exit 1; \
+	done
 	# アイコンも背景を黄色にして配布版と見分けられるようにする (アプリアイコンには DEV の帯も付ける)
 	swift scripts/make-dev-icon.swift resources/akaza.tiff $(APP)/Contents/Resources/akaza.tiff
 	rm -rf $(OUTDIR)/AkazaDev.iconset && mkdir -p $(OUTDIR)/AkazaDev.iconset

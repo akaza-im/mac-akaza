@@ -85,6 +85,11 @@ if drawBanner {
     NSGraphicsContext.restoreGraphicsState()
 }
 
+// 表示サイズ (pt) を画素数の半分 (144dpi, Retina の @2x 相当) にする (帯は画素座標で描くので、その後に設定する)。
+// 既定の 72dpi のままだと 32px の画像が 32pt になり、メニューバーで大きく・ずれて描かれる。
+// 元画像の 300dpi (約 7.7pt) では小さすぎるので、Google 日本語入力と同じ 32px = 16pt に揃える
+rep.size = NSSize(width: CGFloat(width) / 2, height: CGFloat(height) / 2)
+
 let data: Data?
 if outputPath.hasSuffix(".tiff") || outputPath.hasSuffix(".tif") {
     data = rep.tiffRepresentation
