@@ -31,8 +31,6 @@
 
     <key>TISIntendedLanguage</key>
     <string>ja</string>
-    <key>TISIconIsTemplate</key>
-    <true/>
 
     <key>ComponentInputModeDict</key>
     <dict>
@@ -55,10 +53,16 @@
           <true/>
           <key>tsInputModeJISKeyboardShortcutKey</key>
           <integer>1</integer>
+          <!-- TIS はテンプレート扱いかどうかを入力モードごとに見る。
+               テンプレート画像は背景が透明で文字だけの akaza-menu.tiff (scripts/make-template-icon.swift で生成) -->
+          <key>TISIconIsTemplate</key>
+          <true/>
           <key>tsInputModeMenuIconFileKey</key>
-          <string>akaza.tiff</string>
+          <string>akaza-menu.tiff</string>
+          <key>tsInputModeAlternateMenuIconFileKey</key>
+          <string>akaza-menu.tiff</string>
           <key>tsInputModePaletteIconFileKey</key>
-          <string>akaza.tiff</string>
+          <string>akaza-menu.tiff</string>
         </dict>
 
       </dict>
