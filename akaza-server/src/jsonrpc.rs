@@ -36,6 +36,9 @@ pub struct ConvertKBestParams {
     /// 打ったローマ字。指定すると、打ち間違いを直した変換結果も返す
     #[serde(default)]
     pub typed: Option<TypedRomaji>,
+    /// 打ったローマ字。指定すると、末尾の `:eyes` に当てはまる絵文字も返す
+    #[serde(default)]
+    pub emoji_romaji: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -173,6 +176,7 @@ mod tests {
         let params: ConvertKBestParams = serde_json::from_str(r#"{"yomi":"きる","k":5}"#).unwrap();
         assert!(params.context.is_empty());
         assert!(params.typed.is_none());
+        assert!(params.emoji_romaji.is_none());
 
         let params: LearnParams = serde_json::from_str(r#"{"candidates":[]}"#).unwrap();
         assert!(params.context.is_empty());

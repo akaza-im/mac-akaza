@@ -39,7 +39,7 @@ extension AkazaInputController {
     private func convertAgain(_ session: ConversionSession, client: any IMKTextInput) {
         guard isConverting(session.originalHiragana) else { return }
 
-        let apply: ([[[ConvertCandidate]]]) -> Void = { [weak self] paths in
+        let apply: ([KBestPath]) -> Void = { [weak self] paths in
             // 結果を待つ間に、確定したり文節の長さを変えたりしていたら使わない
             guard let self = self, self.isConverting(session.originalHiragana),
                   case .converting(let current) = self.inputState,
@@ -54,14 +54,15 @@ extension AkazaInputController {
         let yomi = session.originalHiragana
         if let forceRanges = session.forceRanges {
             akazaClient.convertAsync(yomi: yomi, forceRanges: forceRanges, context: leftContext) { result in
-                apply(result.map { [$0] } ?? [])
+                apply(result.map { [KBestPath(segments: $0, cost: 0)] } ?? [])
             }
         } else {
             // サジェストで選んだ区切りも残せるように、複数の区切りから同じものを探す
             _ = akazaClient.convertKBestAsync(
-                yomi: yomi, maxPaths: Self.convertMaxPaths, context: leftContext
+                yomi: yomi, maxPaths: Self.convertMaxPaths, context: leftContext,
+                emojiRomaji: session.hasEmoji ? emojiRomaji : nil
             ) { paths in
-                apply(paths?.map(\.segments) ?? [])
+                apply(paths ?? [])
             }
         }
     }

@@ -91,7 +91,11 @@ extension AkazaInputController {
         let text = words.map(\.surface).joined()
 
         client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
-        leftContext.push(words)
+        if session.hasEmoji {
+            leftContext.clear()
+        } else {
+            leftContext.push(words)
+        }
         alternativeSelectionState = nil
         resetToComposing()
     }

@@ -45,8 +45,15 @@ extension AkazaInputController {
         guard case .converting(let session) = inputState else { return }
         let text = session.committedText
         commitText(text, client: client)
-        akazaClient.learnAsync(candidates: session.selectedCandidates, context: leftContext)
-        leftContext.push(session.selectedCandidates)
+        let words = session.learnableCandidates
+        if !words.isEmpty {
+            akazaClient.learnAsync(candidates: words, context: leftContext)
+        }
+        if session.hasEmoji {
+            leftContext.clear()
+        } else {
+            leftContext.push(words)
+        }
         resetToComposing()
     }
 
@@ -59,6 +66,7 @@ extension AkazaInputController {
         cancelPendingSuggest()
         actionWhenServerReady = nil
         uncorrectedYomi = nil
+        latestSuggestYomi = nil
         functionKeyState = nil
         alternativeSelectionState = nil
         inputState = .composing

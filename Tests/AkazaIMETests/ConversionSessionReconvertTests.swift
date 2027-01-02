@@ -13,7 +13,7 @@ final class ConversionSessionReconvertTests: XCTestCase {
         session.focusedClauseIndex = 1
 
         // 候補の順が変わっても、ほかの文節では同じ表記を選び続ける
-        let paths = [[Array(watashi.reversed()), Array(kisha.reversed())]]
+        let paths = [path([Array(watashi.reversed()), Array(kisha.reversed())])]
         let result = try XCTUnwrap(session.reconverted(with: paths, resetClauseIndex: 1))
         XCTAssertEqual(result.committedText, "渡し記者")
         XCTAssertEqual(result.selectedCandidateIndices, [0, 0])
@@ -22,15 +22,15 @@ final class ConversionSessionReconvertTests: XCTestCase {
 
     func testPrefersSameSegmentation() throws {
         let session = ConversionSession(originalHiragana: "わたしきしゃ", clauses: [watashi, kisha])
-        let other = [[candidate("渡し記者", "わたしきしゃ")]]
-        let result = try XCTUnwrap(session.reconverted(with: [other, [watashi, kisha]], resetClauseIndex: 0))
+        let other = path([[candidate("渡し記者", "わたしきしゃ")]])
+        let result = try XCTUnwrap(session.reconverted(with: [other, path([watashi, kisha])], resetClauseIndex: 0))
         XCTAssertEqual(result.clauses.count, 2)
     }
 
     func testStartsOverWhenSegmentationIsGone() throws {
         var session = ConversionSession(originalHiragana: "わたしきしゃ", clauses: [watashi, kisha])
         session.focusedClauseIndex = 1
-        let other = [[candidate("渡し記者", "わたしきしゃ")]]
+        let other = path([[candidate("渡し記者", "わたしきしゃ")]])
         let result = try XCTUnwrap(session.reconverted(with: [other], resetClauseIndex: 1))
         XCTAssertEqual(result.committedText, "渡し記者")
         XCTAssertEqual(result.focusedClauseIndex, 0)
@@ -41,4 +41,8 @@ final class ConversionSessionReconvertTests: XCTestCase {
 
 private func candidate(_ surface: String, _ yomi: String) -> ConvertCandidate {
     ConvertCandidate(surface: surface, yomi: yomi, cost: 0)
+}
+
+private func path(_ segments: [[ConvertCandidate]]) -> KBestPath {
+    KBestPath(segments: segments, cost: 0)
 }

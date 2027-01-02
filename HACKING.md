@@ -81,6 +81,17 @@ akaza-server は、辞書とモデルを読み込んでからリクエストを�
 {"jsonrpc":"2.0","id":2,"method":"convert_k_best","params":{"yomi":"わたしのなまえ","k":5}}
 ```
 
+`emoji_romaji` に打ったローマ字を渡すと、末尾の `:eyes` に当てはまる絵文字を最後の文節にした結果も返す。
+その結果には `emoji` が付く。絵文字の文節の `yomi` は、ひらがなではなく打った `:eyes` になる。
+
+```json
+// Request
+{"jsonrpc":"2.0","id":2,"method":"convert_k_best","params":{"yomi":":えいぇ","k":5,"emoji_romaji":":eyes"}}
+
+// Response（一部）
+{"segments":[[{"surface":"👀","yomi":":eyes","cost":0.0}]],"cost":0.0,"emoji":{"shortcode":"eyes","closed":false}}
+```
+
 **`learn`** - ユーザー学習
 
 ```json
