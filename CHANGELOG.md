@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2027.102.2](https://github.com/akaza-im/mac-akaza/compare/v2027.102.1...v2027.102.2) - 2027-01-02
+
+### 依存関係の更新
+- chore(deps): bump signal-hook from 0.4.6 to 0.4.7 in the cargo group by @dependabot[bot] in https://github.com/akaza-im/mac-akaza/pull/175
+
 ## [v2027.102.1](https://github.com/akaza-im/mac-akaza/compare/v2027.102.0...v2027.102.1) - 2027-01-02
 
 ### 新機能・改善
