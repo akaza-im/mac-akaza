@@ -4,6 +4,27 @@ struct SuggestSession {
     let originalHiragana: String
     let paths: [KBestPath]
     var selectedPathIndex: Int = 0
+    /// Tab や矢印で選ぶ操作をしたか
+    private var isPathChosen = false
+
+    init(originalHiragana: String, paths: [KBestPath]) {
+        self.originalHiragana = originalHiragana
+        self.paths = paths
+        // 「:eyes:」と閉じたら、絵文字を選んだものとして扱う
+        isPathChosen = paths.first?.emoji?.closed ?? false
+    }
+
+    /// 選んでいる絵文字。先頭に出ているだけで、選ぶ操作をしていなければ nil
+    var chosenEmoji: EmojiShortcode? {
+        guard isPathChosen, selectedPathIndex < paths.count else { return nil }
+        return paths[selectedPathIndex].emoji
+    }
+
+    /// 選ぶのをやめて、打ったとおりの入力に戻す。
+    mutating func cancelChoice() {
+        selectedPathIndex = 0
+        isPathChosen = false
+    }
 
     var displayText: String {
         guard selectedPathIndex < paths.count else { return originalHiragana }
@@ -28,6 +49,11 @@ struct SuggestSession {
     }
 
     mutating func nextPath() {
+        if !isPathChosen, selectedPathIndex == 0, paths.first?.emoji != nil {
+            // 先頭の絵文字は選ばれているように見えるので、次に進まずにそれを選ぶ
+            isPathChosen = true
+            return
+        }
         moveDisplayedPath(offset: 1)
     }
 
@@ -51,6 +77,7 @@ struct SuggestSession {
     /// 打ち間違いを直した変換結果には、直す前と後の読みを添える。
     private func label(for path: KBestPath) -> String {
         let text = Self.displayText(for: path)
+        if let emoji = path.emoji { return "\(text) :\(emoji.shortcode):" }
         guard let correction = path.correction else { return text }
         return "\(text)（補正: \(originalHiragana) → \(correction.yomi)）"
     }
@@ -67,5 +94,6 @@ struct SuggestSession {
         let nextDisplayIndex = (selectedDisplayIndex + offset + count) % count
         guard let rawIndex = projection.rawIndex(forDisplayIndex: nextDisplayIndex) else { return }
         selectedPathIndex = rawIndex
+        isPathChosen = true
     }
 }

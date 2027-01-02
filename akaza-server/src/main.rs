@@ -1,3 +1,4 @@
+mod emoji;
 mod handler;
 mod jsonrpc;
 mod typo;

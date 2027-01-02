@@ -78,6 +78,7 @@ extension AkazaInputController {
 
     private func handleEscapeInSuggesting(client: any IMKTextInput) -> Bool {
         guard case .suggesting(let session) = inputState else { return false }
+        if session.chosenEmoji != nil { return cancelChosenEmoji(client: client) }
         if session.paths.contains(where: { $0.correction != nil }) {
             uncorrectedYomi = session.originalHiragana
         }
@@ -90,6 +91,7 @@ extension AkazaInputController {
 
     private func handleBackspaceInSuggesting(client: any IMKTextInput) -> Bool {
         guard case .suggesting(let session) = inputState else { return false }
+        if let emoji = session.chosenEmoji, !emoji.closed { return cancelChosenEmoji(client: client) }
         composedHiragana = session.originalHiragana
         inputState = .composing
         // 候補ウィンドウは隠さない（新しいサジェストで更新される）
@@ -98,6 +100,12 @@ extension AkazaInputController {
 
     private func handleCharacterInSuggesting(event: NSEvent, client: any IMKTextInput) -> Bool {
         guard case .suggesting(let session) = inputState else { return false }
+        if session.chosenEmoji != nil {
+            // fn+delete や Home など、文字を入力しないキーでは確定しない
+            guard isTextInput(event) else { return true }
+            commitSuggestingText(client: client)
+            return handleCharacterInput(event: event, client: client)
+        }
         composedHiragana = session.originalHiragana
         inputState = .composing
         // 候補ウィンドウは隠さない（新しいサジェストで更新される）
@@ -108,6 +116,11 @@ extension AkazaInputController {
 
     func commitSuggestingText(client: any IMKTextInput) {
         guard case .suggesting(let session) = inputState else { return }
+        if session.chosenEmoji != nil {
+            inputState = .converting(session.toConversionSession())
+            commitConvertingText(client: client)
+            return
+        }
         let text = session.originalHiragana + (romajiConverter.flush() ?? "")
         commitText(text, client: client)
         rememberCommitted(text)
@@ -117,6 +130,15 @@ extension AkazaInputController {
     // MARK: - Display
 
     func updateSuggestingMarkedText(client: any IMKTextInput) {
+        if case .suggesting(let session) = inputState, session.chosenEmoji != nil {
+            showMarkedText(
+                NSAttributedString(
+                    string: session.displayText, attributes: [.underlineStyle: NSUnderlineStyle.single.rawValue]
+                ),
+                client: client
+            )
+            return
+        }
         // preedit はひらがなのまま（composing と同じ表示）
         updateComposingMarkedText(client: client)
     }
@@ -167,19 +189,23 @@ extension AkazaInputController {
             postponeSuggest(client: client)
             return
         }
-        guard yomi != latestSuggestYomi else { return }
+        // 「:e」と「:ey」は、読みが同じでも当てはまる絵文字が違う
+        let emojiRomaji = self.emojiRomaji
+        guard yomi != latestSuggestYomi || emojiRomaji != latestSuggestEmojiRomaji else { return }
 
         latestSuggestYomi = yomi
+        latestSuggestEmojiRomaji = emojiRomaji
         let requestID = akazaClient.convertKBestAsync(
             yomi: yomi,
             maxPaths: Settings.shared.suggestMaxPaths,
             context: leftContext,
-            typed: typedRomajiForSuggest(yomi: yomi)
+            typed: typedRomajiForSuggest(yomi: yomi),
+            emojiRomaji: emojiRomaji
         ) { [weak self] paths in
             guard let self = self else { return }
             guard case .composing = self.inputState else { return }
             guard let paths = paths, !paths.isEmpty else { return }
-            guard self.composedHiragana == yomi else { return }
+            guard self.composedHiragana == yomi, self.emojiRomaji == emojiRomaji else { return }
 
             let session = SuggestSession(originalHiragana: yomi, paths: paths)
             self.inputState = .suggesting(session)

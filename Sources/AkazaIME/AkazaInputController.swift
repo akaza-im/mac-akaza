@@ -45,6 +45,8 @@ class AkazaInputController: IMKInputController {
 
     var pendingSuggestRequestID: Int?
     var latestSuggestYomi: String?
+    /// latestSuggestYomi と一緒に渡した emojiRomaji
+    var latestSuggestEmojiRomaji: String?
     /// 打ち間違いの補正を取り消した読み。続けて変換しても、打ったとおりに変換する
     var uncorrectedYomi: String?
     /// 変換の準備ができたら行う処理。準備中に最後に求められた変換かサジェストだけを覚える。
@@ -173,7 +175,7 @@ class AkazaInputController: IMKInputController {
     func startConversion(yomi text: String, client: any IMKTextInput) {
         akazaClient.convertKBestAsync(
             yomi: text, maxPaths: Self.convertMaxPaths, context: leftContext,
-            typed: typedRomaji(rawRomajiInput, yomi: text)
+            typed: typedRomaji(rawRomajiInput, yomi: text), emojiRomaji: emojiRomaji
         ) { [weak self] paths in
             guard let self = self else { return }
             // 変換待ち中に別のキーが押されて状態が変わった場合は無視
@@ -233,6 +235,8 @@ class AkazaInputController: IMKInputController {
                 // 直前の入力のローマ字が残っていると、読みと対応しなくなる
                 rawRomajiInput = ""
                 composingInput = ComposingInput()
+                // 前と同じ読みで始まっても、サジェストを求める
+                latestSuggestYomi = nil
             }
             processCharacter(char, isKeypad: event.modifierFlags.contains(.numericPad))
         }

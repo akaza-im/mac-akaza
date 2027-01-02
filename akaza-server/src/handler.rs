@@ -18,6 +18,7 @@ use libakaza::user_side_data::user_data::UserData;
 use log::{error, info};
 use serde_json::Value;
 
+use crate::emoji::{self, EmojiSuggestions};
 use crate::jsonrpc::*;
 use crate::typo::{Correction, TypoCorrector};
 
@@ -242,8 +243,13 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
             .convert_k_best_with_context(&params.yomi, None, params.k, &context)
         {
             Ok(paths) => {
-                let corrected = self.convert_corrected(&params, &paths, &context);
-                let result: Vec<Value> = corrected
+                let emojis = self.suggest_emojis(&params, &context);
+                // 絵文字を探しているときは、`:` のあとが読みとは限らない
+                let corrected = match emojis {
+                    Some(_) => None,
+                    None => self.convert_corrected(&params, &paths, &context),
+                };
+                let mut result: Vec<Value> = corrected
                     .iter()
                     .map(|(correction, path)| {
                         let mut json = Self::path_to_json(path);
@@ -252,6 +258,22 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                     })
                     .chain(paths.iter().map(Self::path_to_json))
                     .collect();
+                if let Some(emojis) = emojis {
+                    // 途中で先頭に出すと、「:」に続けて打った読みを変換できなくなる
+                    let position = if emojis.is_exact {
+                        0
+                    } else {
+                        result.len().min(1)
+                    };
+                    let emojis = emojis.paths.iter().map(|(emoji, segments)| {
+                        serde_json::json!({
+                            "segments": Self::clauses_to_json(segments),
+                            "cost": 0.0,
+                            "emoji": emoji,
+                        })
+                    });
+                    result.splice(position..position, emojis);
+                }
                 Response::success(request.id.clone(), Value::Array(result))
             }
             Err(e) => {
@@ -263,6 +285,23 @@ impl<U: SystemUnigramLM, B: SystemBigramLM, KD: KanaKanjiDict> Handler<U, B, KD>
                 )
             }
         }
+    }
+
+    /// 打ったローマ字の末尾の `:eyes` に当てはまる絵文字
+    fn suggest_emojis(
+        &self,
+        params: &ConvertKBestParams,
+        context: &LeftContext,
+    ) -> Option<EmojiSuggestions> {
+        emoji::suggest(params.emoji_romaji.as_ref()?, &params.yomi, |head| {
+            self.engine
+                .convert_k_best_with_context(head, None, params.k, context)
+                .inspect_err(|e| error!("suggest_emojis failed: {}", e))
+                .ok()?
+                .into_iter()
+                .next()
+                .map(|path| path.segments)
+        })
     }
 
     /// 打ち間違いを直した読みの変換結果。直すところがなければ `None` を返す。

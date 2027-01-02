@@ -13,6 +13,14 @@ struct KBestPath: Decodable {
     let cost: Float
     /// 打ち間違いを直して変換した結果なら、直した入力。打ったとおりに変換した結果なら nil
     var correction: TypoCorrection?
+    /// 最後の文節が絵文字なら、そのショートコード
+    var emoji: EmojiShortcode?
+}
+
+struct EmojiShortcode: Decodable, Equatable {
+    let shortcode: String
+    /// 「:eyes:」のように、「:」で閉じているか
+    let closed: Bool
 }
 
 struct TypoCorrection: Decodable, Equatable {
@@ -192,9 +200,10 @@ class JSONRPCClient {
     }
 
     /// typed を渡すと、打ち間違いを直せたときに、直した変換結果を先頭に加えて返す。
+    /// emojiRomaji を渡すと、末尾の「:eyes」に当てはまる絵文字を加えて返す。
     @discardableResult
     func convertKBestAsync(
-        yomi: String, maxPaths: Int, context: LeftContext, typed: TypedRomaji? = nil,
+        yomi: String, maxPaths: Int, context: LeftContext, typed: TypedRomaji? = nil, emojiRomaji: String? = nil,
         completion: @escaping ([KBestPath]?) -> Void
     ) -> Int {
         var params: [String: Any] = ["yomi": yomi, "k": maxPaths, "context": Self.wordParams(context.words)]
@@ -202,6 +211,9 @@ class JSONRPCClient {
             params["typed"] = [
                 "romaji": typed.romaji, "table": typed.tablePath, "comma_period": typed.commaPeriod
             ] as [String: Any]
+        }
+        if let emojiRomaji = emojiRomaji {
+            params["emoji_romaji"] = emojiRomaji
         }
         return sendRequest(method: "convert_k_best", params: params) { data in
             guard let data = data else {

@@ -22,17 +22,20 @@ struct ConversionSession {
     let forceRanges: [[Int]]?
     /// 打ち間違いを直して変換していれば、直す前と後の入力。このとき originalHiragana は直した後の読み
     let correction: AppliedCorrection?
+    /// 最後の文節が絵文字か。その文節の読みは、ひらがなではなく打った「:eyes」
+    let hasEmoji: Bool
     /// 変換した直後で、まだ候補や文節を選ぶ操作をしていないか
     var isJustConverted = false
 
     init(
         originalHiragana: String, clauses: [[ConvertCandidate]], forceRanges: [[Int]]? = nil,
-        correction: AppliedCorrection? = nil
+        correction: AppliedCorrection? = nil, hasEmoji: Bool = false
     ) {
         self.originalHiragana = originalHiragana
         self.clauses = clauses
         self.forceRanges = forceRanges
         self.correction = correction
+        self.hasEmoji = hasEmoji
         self.selectedCandidateIndices = Array(repeating: 0, count: clauses.count)
     }
 
@@ -43,7 +46,8 @@ struct ConversionSession {
             clauses: path.segments,
             correction: path.correction.map {
                 AppliedCorrection(typedHiragana: typedHiragana, romaji: $0.romaji)
-            }
+            },
+            hasEmoji: path.emoji != nil
         )
         isJustConverted = true
     }
@@ -54,6 +58,11 @@ struct ConversionSession {
             let candidate = candidates[selectedCandidateIndices[index]]
             return (surface: candidate.surface, yomi: candidate.yomi)
         }
+    }
+
+    /// 学習する語。絵文字は読みがひらがなではなく、学習しても変換に使えないので除く
+    var learnableCandidates: [(surface: String, yomi: String)] {
+        hasEmoji ? Array(selectedCandidates.dropLast()) : selectedCandidates
     }
 
     var committedText: String {
@@ -120,13 +129,16 @@ struct ConversionSession {
     ///
     /// 文節の区切りとほかの文節で選んだ候補は、できるだけ残す。
     /// resetClauseIndex の文節は、第 1 候補に戻す。
-    func reconverted(with paths: [[[ConvertCandidate]]], resetClauseIndex: Int) -> ConversionSession? {
-        let samePath = paths.first { path in path.map { $0.first?.yomi ?? "" } == clauseYomis }
-        guard let clauses = samePath ?? paths.first, !clauses.isEmpty else { return nil }
+    func reconverted(with paths: [KBestPath], resetClauseIndex: Int) -> ConversionSession? {
+        let samePath = paths.first { path in
+            path.segments.map { $0.first?.yomi ?? "" } == clauseYomis && (path.emoji != nil) == hasEmoji
+        }
+        guard let path = samePath ?? paths.first, !path.segments.isEmpty else { return nil }
+        let clauses = path.segments
 
         var session = ConversionSession(
             originalHiragana: originalHiragana, clauses: clauses, forceRanges: forceRanges,
-            correction: correction
+            correction: correction, hasEmoji: path.emoji != nil
         )
         guard samePath != nil else { return session }
         session.focusedClauseIndex = focusedClauseIndex
@@ -147,6 +159,8 @@ struct ConversionSession {
 
     /// 現在の文節を右に1文字伸ばした場合の yomi と force_ranges を返す
     func forceRangesForExtendRight() -> (String, [[Int]])? {
+        // 絵文字の文節は、読みの範囲と合わない
+        guard !hasEmoji else { return nil }
         let yomis = clauseYomis
         // 最後の文節では次の文節がないので伸ばせない
         guard focusedClauseIndex < yomis.count - 1 else { return nil }
@@ -171,6 +185,7 @@ struct ConversionSession {
 
     /// 現在の文節を左に1文字縮めた場合の yomi と force_ranges を返す
     func forceRangesForExtendLeft() -> (String, [[Int]])? {
+        guard !hasEmoji else { return nil }
         let yomis = clauseYomis
         let currentYomi = yomis[focusedClauseIndex]
 

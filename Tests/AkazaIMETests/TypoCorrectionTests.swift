@@ -72,7 +72,7 @@ final class TypoCorrectionTests: XCTestCase {
 
     func testReconvertedSessionKeepsCorrection() throws {
         let session = makeSuggestSession().toConversionSession()
-        let result = try XCTUnwrap(session.reconverted(with: [session.clauses], resetClauseIndex: 0))
+        let result = try XCTUnwrap(session.reconverted(with: [KBestPath(segments: session.clauses, cost: 0)], resetClauseIndex: 0))
         XCTAssertEqual(result.correction, AppliedCorrection(typedHiragana: typed, romaji: "onegaishimasu"))
     }
 
