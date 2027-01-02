@@ -1,5 +1,10 @@
 # Changelog
 
+## [v2027.102.1](https://github.com/akaza-im/mac-akaza/compare/v2027.102.0...v2027.102.1) - 2027-01-02
+
+### 新機能・改善
+- 「:eyes」のようなショートコードで絵文字を入力できるようにする by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/173
+
 ## [v2027.102.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1229.0...v2027.102.0) - 2027-01-02
 
 ### 新機能・改善
