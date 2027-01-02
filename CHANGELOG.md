@@ -3,8 +3,7 @@
 ## [v2027.102.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1229.0...v2027.102.0) - 2027-01-02
 
 ### 新機能・改善
-- 「/」キーで「・」を入力するようにする (#162 の引き継ぎ) by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/163
-- 「/」キーで「・」を入力するようにする by @gunyarakun in https://github.com/akaza-im/mac-akaza/pull/162
+- 「/」キーで「・」を入力するようにし、記号の入力スタイルを設定で選べるようにする by @gunyarakun in https://github.com/akaza-im/mac-akaza/pull/162 and @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/163
 - 記号をそのまま入力したときも、ローマ字の打ち間違いを直す by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/164
 ### 不具合の修正
 - akaza-server が続けて落ちるとき、再起動までの待ち時間を延ばす by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/168
