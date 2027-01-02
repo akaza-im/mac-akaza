@@ -10,6 +10,12 @@ extension AkazaInputController {
         rawRomajiInput.contains(":") ? rawRomajiInput : nil
     }
 
+    /// 文字を入力するキーか。矢印や F1 などは、Unicode の私用領域の文字になる
+    func isTextInput(_ event: NSEvent) -> Bool {
+        guard let scalar = event.characters?.unicodeScalars.first?.value else { return false }
+        return scalar >= 0x20 && scalar != 0x7F && !(0xF700...0xF8FF).contains(scalar)
+    }
+
     /// 絵文字を選ぶのをやめて、打ったとおりの表示に戻す。文字は消さない。
     func cancelChosenEmoji(client: any IMKTextInput) -> Bool {
         guard case .suggesting(var session) = inputState else { return false }

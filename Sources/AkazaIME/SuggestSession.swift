@@ -49,6 +49,11 @@ struct SuggestSession {
     }
 
     mutating func nextPath() {
+        if !isPathChosen, selectedPathIndex == 0, paths.first?.emoji != nil {
+            // 先頭の絵文字は選ばれているように見えるので、次に進まずにそれを選ぶ
+            isPathChosen = true
+            return
+        }
         moveDisplayedPath(offset: 1)
     }
 

@@ -66,6 +66,29 @@ final class EmojiInputTests: XCTestCase {
         XCTAssertEqual(controller.rawRomajiInput, "x")
     }
 
+    func testKeysWithoutTextKeepChosenEmoji() throws {
+        // fn+delete、Home、PageDown、F1
+        for (characters, keyCode) in [("\u{F728}", UInt16(117)), ("\u{F729}", 115), ("\u{F72D}", 121), ("\u{F704}", 122)] {
+            let controller = try makeController(makeSession(exact: false))
+            press("\t", 48, controller)
+            press(characters, keyCode, controller)
+            XCTAssertEqual(client.insertedTexts, [])
+            guard case .suggesting(let session) = controller.inputState else { return XCTFail("絵文字を選んでいない") }
+            XCTAssertEqual(session.chosenEmoji?.shortcode, "eyes")
+        }
+    }
+
+    /// 先頭の絵文字は、最初の Tab か ↓ で選ぶ。もう一度押すと次に進む。
+    func testFirstMoveChoosesLeadingEmoji() throws {
+        for (characters, keyCode) in [("\t", UInt16(48)), ("\u{F701}", 125)] {
+            let controller = try makeController(makeSession(exact: true))
+            press(characters, keyCode, controller)
+            XCTAssertEqual(client.markedText, "👀")
+            press(characters, keyCode, controller)
+            XCTAssertEqual(client.markedText, "👁️")
+        }
+    }
+
     func testSpaceConvertsExactShortcode() throws {
         let controller = try makeController(makeSession(exact: true))
         press(" ", 49, controller)

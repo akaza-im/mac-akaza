@@ -101,6 +101,8 @@ extension AkazaInputController {
     private func handleCharacterInSuggesting(event: NSEvent, client: any IMKTextInput) -> Bool {
         guard case .suggesting(let session) = inputState else { return false }
         if session.chosenEmoji != nil {
+            // fn+delete や Home など、文字を入力しないキーでは確定しない
+            guard isTextInput(event) else { return true }
             commitSuggestingText(client: client)
             return handleCharacterInput(event: event, client: client)
         }
