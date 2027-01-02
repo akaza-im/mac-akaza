@@ -1,5 +1,20 @@
 # Changelog
 
+## [v2027.102.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1229.0...v2027.102.0) - 2027-01-02
+
+### 新機能・改善
+- 「/」キーで「・」を入力するようにし、記号の入力スタイルを設定で選べるようにする by @gunyarakun in https://github.com/akaza-im/mac-akaza/pull/162 and @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/163
+- 記号をそのまま入力したときも、ローマ字の打ち間違いを直す by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/164
+### 不具合の修正
+- akaza-server が続けて落ちるとき、再起動までの待ち時間を延ばす by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/168
+- 変換の取り消しを繰り返したあとも、読みとローマ字をそろえて消す by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/170
+- メニューバーのアイコンが白い四角になるのを直す by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/172
+### 変換精度
+- akaza を v2027.101.0 に更新し、数字の入力の規則を入れる by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/167
+- akaza を v2027.101.1 に更新する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/171
+### 開発・内部の変更
+- リリースノートを PR のラベルで分類する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/166
+
 ## [v2026.1229.0](https://github.com/akaza-im/mac-akaza/compare/v2026.1226.2...v2026.1229.0) - 2026-12-29
 
 - akaza を v2026.1229.0 に更新する by @tokuhirom in https://github.com/akaza-im/mac-akaza/pull/158
